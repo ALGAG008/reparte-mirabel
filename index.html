@@ -49,12 +49,27 @@ header select{width:auto}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .note{font-size:13px;color:var(--muted);margin-top:18px;text-align:center}
 .police{position:relative;z-index:60;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:4px}
+.pm,.pm *{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='36' height='36' viewBox='0 0 36 36' fill='none'%3E%3Cg stroke='white' stroke-width='4'%3E%3Ccircle cx='18' cy='18' r='11'/%3E%3Cpath d='M18 1v11M18 24v11M1 18h11M24 18h11'/%3E%3C/g%3E%3Cg stroke='red' stroke-width='2'%3E%3Ccircle cx='18' cy='18' r='11'/%3E%3Cpath d='M18 1v11M18 24v11M1 18h11M24 18h11'/%3E%3C/g%3E%3C/svg%3E") 18 18,crosshair!important}
 #pl{position:fixed;inset:0;display:none;pointer-events:none;z-index:50;opacity:.65}
+.wrap.wide{max-width:1280px}
+.wkscroll{overflow-x:auto;padding-bottom:6px}
+.wk{display:grid;grid-template-columns:repeat(7,minmax(170px,1fr));gap:10px}
+.wk .day{margin-top:0;min-width:0}
+.wk .shift{padding:8px;font-size:14px}
+.wk .tag{font-size:11px;padding:2px 7px}
+.wk .row{flex-wrap:wrap}
+.wk{grid-template-columns:repeat(7,minmax(160px,1fr));gap:8px;align-items:stretch}
+.wh{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding:2px 4px}
+.wh.today{color:var(--accent)}
+.wc{display:flex;flex-direction:column;gap:6px;min-width:0}
+.wc:empty{border:1px dashed var(--line);border-radius:12px;min-height:52px;opacity:.6}
+.wc .shift{margin:0;flex:1}
+.wk .row{flex-direction:column;align-items:flex-start;gap:6px}
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header><h1>Répartition Mirabel</h1><select id="who" aria-label="Affiché en tant que"></select></header>
+  <header><h1>Répartition Mirabel</h1><div style="display:flex;gap:6px;align-items:center"><select id="who" aria-label="Affiché en tant que"></select><button class="btn s" id="theme" aria-label="Thème"></button></div></header>
   <button class="police" id="police">Mode Police</button>
   <div class="tabs">
     <button class="tab" data-t="sched">Horaire</button>
@@ -69,7 +84,7 @@ header select{width:auto}
 const EMP=[{"id":1,"name":"Francis (Admin)","admin":1},{"id":2,"name":"Stéphanie"},{"id":3,"name":"Nathalie"},{"id":4,"name":"Maria"},{"id":5,"name":"Nancy"},{"id":6,"name":"Audrey-Ann"},{"id":7,"name":"Cassandra"},{"id":8,"name":"Noémie"},{"id":9,"name":"Karell"},{"id":10,"name":"Claudia"},{"id":11,"name":"Carolane"},{"id":12,"name":"Amélie"},{"id":13,"name":"Tatiana"},{"id":14,"name":"Abby"},{"id":15,"name":"Sarah-Maude"},{"id":16,"name":"Audrey"},{"id":17,"name":"Alexandre"},{"id":18,"name":"Alexandrine"},{"id":19,"name":"Zachary"},{"id":20,"name":"Michael"},{"id":21,"name":"Félix"},{"id":22,"name":"Leffie"},{"id":23,"name":"Chloé"},{"id":24,"name":"Kim","nw":1}];
 const BASE=[["07:00","19:00"],["07:30","19:30"],["08:00","16:00"],["16:00","00:00"],["19:00","07:00"],["19:30","07:30"]];
 const KEY="sched-proto-v5";
-const S={me:2,tab:"sched",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
+const S={me:2,view:innerWidth>=900?"week":"list",tab:"sched",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
 const $=id=>document.getElementById(id);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const monday=o=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+o*7);return d};
@@ -83,6 +98,20 @@ const rng=s=>{const a=T(s.start);let b=T(s.end);if(b<=a)b+=1440;return[a,b]};
 const fmtDay=d=>new Date(d+"T12:00:00").toLocaleDateString("fr-CA",{weekday:"short",month:"short",day:"numeric"});
 const away=(id,date)=>S.offs.some(o=>o.emp===id&&o.st==="approved"&&o.from<=date&&date<=o.to);
 
+const leave=(id,date)=>{const o=S.offs.find(o=>o.emp===id&&o.st==="approved"&&o.from<=date&&date<=o.to);return o?o.type:""};
+const whoOpts=date=>'<option value="">Laisser ouvert aux candidatures</option>'+EMP.filter(e=>!e.admin).map(e=>{const l=leave(e.id,date);return `<option value="${e.id}"${l?' style="color:#9ca3af"':""}>${e.name}${e.nw?" (nouveau)":""}${l?" — "+l.toLowerCase():""}</option>`}).join("");
+function weekHTML(m,a,today){
+  const keys=[0,1,2,3,4,5,6].map(i=>iso(new Date(m.getTime()+i*864e5)));
+  const vis=S.shifts.filter(x=>keys.includes(x.date)&&(!S.mine||a||x.assigned===S.me));
+  const kk=x=>x.start+"|"+x.end,base=BASE.map(b=>b.join("|"));
+  const extra=[...new Set(vis.map(kk))].filter(k=>!base.includes(k)).sort();
+  const rows=base.concat(extra).filter(r=>vis.some(x=>kk(x)===r));
+  let h='<div class="wkscroll"><div class="wk">';
+  keys.forEach(k=>{const n=BASE.filter(b=>S.shifts.some(x=>x.date===k&&x.start===b[0]&&x.end===b[1]&&x.assigned!==null)).length;
+    h+=`<div class="wh ${k===today?"today":""}"><span>${new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{weekday:"short",day:"numeric"})}</span><span class="cov ${n===6?"full":""}">${n}/6</span></div>`});
+  rows.forEach(r=>keys.forEach(k=>{h+=`<div class="wc">${vis.filter(x=>x.date===k&&kk(x)===r).map(x=>shiftHTML(x,false)).join("")}</div>`}));
+  return h+"</div></div>";
+}
 function expAt(date,t){
   return S.shifts.some(x=>{
     if(x.assigned===null||emp(x.assigned).nw)return false;
@@ -131,7 +160,7 @@ function shiftHTML(s,sd){
   }
   if(open&&a){
     h+='<div class="bids">'+(s.bids.length?'<div class="sub">Candidats</div>':'<div class="sub">Aucune candidature</div>');
-    s.bids.forEach(b=>{h+=`<div class="bid"><span>${esc(nm(b))}${emp(b).nw?" (nouveau)":""}${away(b,s.date)?" · en congé":""}</span><button class="btn s p" data-a="assign" data-id="${s.id}" data-e="${b}">Assigner</button></div>`});
+    s.bids.forEach(b=>{h+=`<div class="bid"><span${leave(b,s.date)?' style="opacity:.5"':""}>${esc(nm(b))}${emp(b).nw?" (nouveau)":""}${leave(b,s.date)?" · "+leave(b,s.date).toLowerCase():""}</span><button class="btn s p" data-a="assign" data-id="${s.id}" data-e="${b}">Assigner</button></div>`});
     h+="</div>";
   }
   if(a)h+=`<div class="acts">${open?"":`<button class="btn s" data-a="unassign" data-id="${s.id}">Désassigner</button>`}<button class="btn s d" data-a="del" data-id="${s.id}">Supprimer</button></div>`;
@@ -141,7 +170,7 @@ function formHTML(){
   return `<div class="form"><label>Quart de base<select id="f-base"><option value="">Heures personnalisées</option>${BASE.map((b,i)=>`<option value="${i}">${b[0]} – ${b[1]}</option>`).join("")}</select></label>
   <div class="two"><label>Date<input type="date" id="f-date" value="${iso(new Date())}"></label><label>Note (facultatif)<input id="f-role"></label></div>
   <div class="two"><label>Début<input type="time" id="f-start" value="07:00"></label><label>Fin<input type="time" id="f-end" value="19:00"></label></div>
-  <label>Assigner à<select id="f-who"><option value="">Laisser ouvert aux candidatures</option>${EMP.filter(e=>!e.admin).map(e=>`<option value="${e.id}">${e.name}${e.nw?" (nouveau)":""}</option>`).join("")}</select></label>
+  <label>Assigner à<select id="f-who">${whoOpts(iso(new Date()))}</select></label>
   <div class="row"><button class="btn" data-a="cancel">Annuler</button><button class="btn p" data-a="create">Créer le quart</button></div></div>`;
 }
 const swapDesc=x=>{const s=S.shifts.find(y=>y.id===x.shift);return s?`${fmtDay(s.date)} ${s.start} – ${s.end}`:"(quart supprimé)"};
@@ -169,6 +198,7 @@ function reqHTML(){
 }
 function render(){
   const a=admin();
+  document.querySelector(".wrap").classList.toggle("wide",S.tab==="sched"&&S.view==="week");
   const pend=a?S.offs.filter(o=>o.st==="pending").length+S.swaps.filter(x=>x.st==="admin").length:S.swaps.filter(x=>x.to===S.me&&x.st==="peer").length;
   document.querySelectorAll(".tab").forEach(t=>{
     t.className="tab"+(t.dataset.t===S.tab?" on":"");
@@ -180,15 +210,15 @@ function render(){
   else if(S.tab==="sched"){
     const m=monday(S.wk),e=new Date(m);e.setDate(m.getDate()+6),opt={month:"short",day:"numeric"};
     h+=`<div class="week"><button class="btn s" data-a="prev">‹</button><b>${m.toLocaleDateString("fr-CA",opt)} – ${e.toLocaleDateString("fr-CA",opt)}</b><button class="btn s" data-a="next">›</button></div>`;
+    h+=`<div class="acts" style="margin:0 0 8px"><button class="btn s${S.view==="list"?" p":""}" data-a="vlist">Liste</button><button class="btn s${S.view==="week"?" p":""}" data-a="vweek">Semaine</button></div>`;
     h+='<div class="acts" style="margin:0 0 4px">'+(a?'<button class="btn s p" data-a="add">+ Nouveau quart</button><button class="btn s" data-a="fill">Ajouter les quarts de base manquants</button>':`<button class="btn s${S.mine?" p":""}" data-a="mine">Mes quarts seulement</button>`)+"</div>";
     const today=iso(new Date());
-    for(let i=0;i<7;i++){
+    if(S.view==="week")h+=weekHTML(m,a,today);
+    else for(let i=0;i<7;i++){
       const d=new Date(m);d.setDate(m.getDate()+i);const k=iso(d);
       const list=S.shifts.filter(s=>s.date===k&&(!S.mine||a||s.assigned===S.me)).sort((x,y)=>(x.start+x.end)<(y.start+y.end)?-1:1);
       const n=BASE.filter(b=>S.shifts.some(s=>s.date===k&&s.start===b[0]&&s.end===b[1]&&s.assigned!==null)).length;
-      const aw=S.offs.filter(o=>o.st==="approved"&&o.from<=k&&k<=o.to).map(o=>nm(o.emp)+" ("+o.type.toLowerCase()+")").join(", ");
-      h+=`<div class="day"><h2 class="${k===today?"today":""}"><span>${d.toLocaleDateString("fr-CA",{weekday:"long",month:"short",day:"numeric"})}${k===today?" · Aujourd’hui":""}</span><span class="cov ${n===6?"full":""}">${n}/6 pourvus</span></h2>`;
-      if(aw)h+=`<div class="sub" style="margin-bottom:6px">Absents : ${esc(aw)}</div>`;
+      h+=`<div class="day"><h2 class="${k===today?"today":""}"><span>${d.toLocaleDateString("fr-CA",(S.view==="week"?{weekday:"short",day:"numeric"}:{weekday:"long",month:"short",day:"numeric"}))}${k===today&&S.view!=="week"?" · Aujourd’hui":""}</span><span class="cov ${n===6?"full":""}">${n}/6${S.view==="week"?"":" pourvus"}</span></h2>`;
       h+=list.length?list.map(s=>shiftHTML(s,false)).join(""):'<div class="sub">Aucun quart</div>';
       h+="</div>";
     }
@@ -204,6 +234,7 @@ $("app").addEventListener("click",ev=>{
   const a=b.dataset.a,id=+b.dataset.id,s=S.shifts.find(x=>x.id===id),x=S.swaps.find(y=>y.id===id),o=S.offs.find(y=>y.id===id);
   if(a==="prev")S.wk--;else if(a==="next")S.wk++;
   else if(a==="mine")S.mine=!S.mine;
+  else if(a==="vlist")S.view="list";else if(a==="vweek")S.view="week";
   else if(a==="add")S.adding=true;
   else if(a==="cancel")S.adding=false;
   else if(a==="bid"){const i=s.bids.indexOf(S.me);i>-1?s.bids.splice(i,1):s.bids.push(S.me)}
@@ -233,6 +264,7 @@ $("app").addEventListener("click",ev=>{
 });
 document.addEventListener("click",ev=>{const t=ev.target.closest(".tab");if(t){S.tab=t.dataset.t;S.adding=false;render()}});
 document.addEventListener("change",ev=>{
+  if(ev.target.id==="f-date"){const w=$("f-who"),v=w.value;w.innerHTML=whoOpts(ev.target.value);w.value=v}
   if(ev.target.id==="f-base"&&ev.target.value!==""){const b=BASE[+ev.target.value];$("f-start").value=b[0];$("f-end").value=b[1]}
 });
 const sel=$("who");
@@ -240,7 +272,7 @@ sel.innerHTML=EMP.map(e=>`<option value="${e.id}">${e.name}</option>`).join("");
 sel.onchange=()=>{S.me=+sel.value;S.adding=false;S.swapFor=0;S.mine=false;save();render()};
 let pol=false,plT=null;
 function police(on){
-  const o=$("pl"),b=$("police");pol=on;clearInterval(plT);
+  const o=$("pl"),b=$("police");pol=on;clearInterval(plT);document.documentElement.classList.toggle("pm",on);
   if(on){
     o.style.display="block";b.textContent="Arrêter le mode police";
     if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){o.style.background="linear-gradient(90deg,#1d4ed8 50%,#dc2626 50%)";return}
@@ -250,6 +282,15 @@ function police(on){
 }
 $("police").onclick=()=>police(!pol);
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pol)police(false)});
+let th="auto";try{th=localStorage.getItem("sched-theme")||"auto"}catch(e){}
+function applyTheme(){
+  const r=document.documentElement;
+  if(th==="auto")r.removeAttribute("data-theme");else r.dataset.theme=th;
+  $("theme").textContent={auto:"🌓",light:"☀️",dark:"🌙"}[th];
+  $("theme").title="Thème : "+{auto:"automatique",light:"clair",dark:"sombre"}[th];
+}
+$("theme").onclick=()=>{th={auto:"light",light:"dark",dark:"auto"}[th];try{localStorage.setItem("sched-theme",th)}catch(e){}applyTheme()};
+applyTheme();
 load();sel.value=S.me;render();
 </script>
 </body>
