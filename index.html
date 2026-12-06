@@ -76,6 +76,15 @@ header select{width:auto}
 .cp.bd{background:transparent;color:var(--open);border:1px dashed var(--open)}
 .cp.cv{background:var(--open-bg);color:var(--danger);font-weight:700}
 .cp.cv.full{background:var(--ok-bg);color:var(--ok)}
+.bar{height:8px;background:var(--line);border-radius:99px;overflow:hidden;margin:8px 0 6px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:99px}
+.bar.near i{background:var(--open)}
+.bar.over i{background:var(--danger)}
+.shift.over{border:2px solid var(--danger)}
+.shift.over .time{color:var(--danger)}
+.gw{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.gw .shift{margin:0}
+.form{max-width:560px}
 </style>
 </head>
 <body>
@@ -94,8 +103,8 @@ header select{width:auto}
 <script>
 const EMP=[{"id":1,"name":"Francis (Admin)","admin":1},{"id":2,"name":"Stéphanie"},{"id":3,"name":"Nathalie"},{"id":4,"name":"Maria"},{"id":5,"name":"Nancy"},{"id":6,"name":"Audrey-Ann"},{"id":7,"name":"Cassandra"},{"id":8,"name":"Noémie"},{"id":9,"name":"Karell"},{"id":10,"name":"Claudia"},{"id":11,"name":"Carolane"},{"id":12,"name":"Amélie"},{"id":13,"name":"Tatiana"},{"id":14,"name":"Abby"},{"id":15,"name":"Sarah-Maude"},{"id":16,"name":"Audrey"},{"id":17,"name":"Alexandre"},{"id":18,"name":"Alexandrine"},{"id":19,"name":"Zachary"},{"id":20,"name":"Michael"},{"id":21,"name":"Félix"},{"id":22,"name":"Leffie"},{"id":23,"name":"Chloé"},{"id":24,"name":"Kim","nw":1}];
 const BASE=[["07:00","19:00"],["07:30","19:30"],["08:00","16:00"],["16:00","00:00"],["19:00","07:00"],["19:30","07:30"]];
-const KEY="sched-proto-v6";
-const S={me:2,view:innerWidth>=900?"week":"list",tab:"sched",cyo:0,cyEmp:0,wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
+const KEY="sched-proto-v7";
+const S={me:2,view:innerWidth>=900?"week":"list",tab:"sched",cyo:0,cyEmp:0,ov:innerWidth>=900?"week":"list",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
 const $=id=>document.getElementById(id);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const monday=o=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-d.getDay()+o*7);return d};
@@ -111,20 +120,20 @@ const away=(id,date)=>S.offs.some(o=>o.emp===id&&o.st==="approved"&&o.from<=date
 
 const leave=(id,date)=>{const o=S.offs.find(o=>o.emp===id&&o.st==="approved"&&o.from<=date&&date<=o.to);return o?o.type:""};
 const whoOpts=date=>'<option value="">Laisser ouvert aux candidatures</option>'+EMP.filter(e=>!e.admin).map(e=>{const l=leave(e.id,date);return `<option value="${e.id}"${l?' style="color:#9ca3af"':""}>${e.name}${e.nw?" (nouveau)":""}${l?" — "+l.toLowerCase():""}</option>`}).join("");
-function weekHTML(m,a,today){
+function weekHTML(m,a,today,oo){
   const keys=[0,1,2,3,4,5,6].map(i=>iso(new Date(m.getTime()+i*864e5)));
-  const vis=S.shifts.filter(x=>keys.includes(x.date)&&(!S.mine||a||x.assigned===S.me));
+  const vis=S.shifts.filter(x=>keys.includes(x.date)&&(oo?x.assigned===null:(!S.mine||a||x.assigned===S.me)));
   const kk=x=>x.start+"|"+x.end,base=BASE.map(b=>b.join("|"));
   const extra=[...new Set(vis.map(kk))].filter(k=>!base.includes(k)).sort();
   const rows=base.concat(extra).filter(r=>vis.some(x=>kk(x)===r));
   let h='<div class="wkscroll"><div class="wk">';
   keys.forEach(k=>{const n=BASE.filter(b=>S.shifts.some(x=>x.date===k&&x.start===b[0]&&x.end===b[1]&&x.assigned!==null)).length;
-    h+=`<div class="wh ${k===today?"today":""}"><span>${new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{weekday:"short",day:"numeric"})}</span><span class="cov ${n===6?"full":""}">${n}/6</span></div>`});
+    h+=`<div class="wh ${k===today?"today":""}"><span>${new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{weekday:"short",day:"numeric"})}</span>${oo?`<span class="cov" style="color:var(--open)">${vis.filter(x=>x.date===k).length||""}</span>`:`<span class="cov ${n===6?"full":""}">${n}/6</span>`}</div>`});
   rows.forEach(r=>keys.forEach(k=>{h+=`<div class="wc">${vis.filter(x=>x.date===k&&kk(x)===r).map(x=>shiftHTML(x,false)).join("")}</div>`}));
   return h+"</div></div>";
 }
 const ANCHOR="2026-11-22";
-const viewBtns=()=>`<div class="acts" style="margin:0 0 8px">${[["list","Liste"],["week","Semaine"],["cycle","Cycle"]].map(([v,t])=>`<button class="btn s${S.view===v?" p":""}" data-a="v${v}">${t}</button>`).join("")}</div>`;
+const viewBtns=oo=>`<div class="acts" style="margin:0 0 8px">${[["list","Liste"],["week","Semaine"],["cycle","Cycle"]].concat(oo?[]:[["hours","Heures"]]).map(([v,t])=>`<button class="btn s${(oo?S.ov:S.view)===v?" p":""}" data-a="${oo?"vo":"v"}${v}">${t}</button>`).join("")}</div>`;
 function cycleStart(){
   const diff=Math.round((new Date(iso(new Date())+"T12:00:00")-new Date(ANCHOR+"T12:00:00"))/864e5);
   return dd(ANCHOR,(Math.floor(diff/28)+S.cyo)*28);
@@ -153,6 +162,39 @@ function cycleHTML(){
   h+='<div class="wkscroll"><div class="cy">'+["dim.","lun.","mar.","mer.","jeu.","ven.","sam."].map(t=>`<div class="cdh">${t}</div>`).join("")+cells+"</div></div>";
   return h;
 }
+const MAXH=156;
+const hOf=x=>{const[a,b]=rng(x);return(b-a)/60};
+function cycleHours(id,date){
+  const diff=Math.round((new Date(date+"T12:00:00")-new Date(ANCHOR+"T12:00:00"))/864e5),st=dd(ANCHOR,Math.floor(diff/28)*28),en=dd(st,27);
+  return S.shifts.filter(x=>x.assigned===id&&x.date>=st&&x.date<=en).reduce((t,x)=>t+hOf(x),0);
+}
+const ot=(b,s)=>{const t=cycleHours(b,s.date)+hOf(s);return t>MAXH?`<br><span style="color:var(--danger)">⚠ dépasserait ${MAXH} h (${Math.round(t*10)/10} h)</span>`:""};
+function hoursHTML(){
+  const st=cycleStart(),en=dd(st,27),fd=k=>new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{month:"short",day:"numeric"});
+  const rows=EMP.filter(e=>!e.admin).map(e=>{const m=S.shifts.filter(x=>x.date>=st&&x.date<=en&&x.assigned===e.id);return{e,n:m.length,h:Math.round(m.reduce((t,x)=>t+hOf(x),0)*10)/10}}).sort((a,b)=>b.h-a.h);
+  const over=rows.filter(r=>r.h>MAXH).length;
+  let h=`<div class="week"><button class="btn s" data-a="cprev">‹</button><b>Cycle · ${fd(st)} – ${fd(en)}</b><button class="btn s" data-a="cnext">›</button></div>`;
+  h+=over?`<div class="warn" style="margin:0 0 8px;font-size:14px;font-weight:700">⚠ ${over} employé${over>1?"s":""} dépasse${over>1?"nt":""} ${MAXH} h dans ce cycle</div>`:`<div class="sub" style="margin:0 0 8px">Aucun dépassement de ${MAXH} h dans ce cycle</div>`;
+  h+=`<div class="sub" style="margin:0 0 8px">Maximum : ${MAXH} h par cycle de 28 jours. Seuls les quarts assignés sont comptés.</div>`;
+  h+='<div class="gw">';
+  rows.forEach(r=>{
+    const c=r.h>MAXH?"over":r.h>=MAXH*0.9?"near":"";
+    const tag=r.h>MAXH?`<span class="tag no">+${Math.round((r.h-MAXH)*10)/10} h</span>`:r.h===MAXH?'<span class="tag open">limite atteinte</span>':c?'<span class="tag open">proche de la limite</span>':"";
+    h+=`<div class="shift ${c}"><div class="row"><span class="time">${esc(r.e.name)}</span>${tag}</div><div class="bar ${c}"><i style="width:${Math.min(100,r.h/MAXH*100)}%"></i></div><div class="sub">${r.h} h / ${MAXH} h · ${r.n} quart${r.n>1?"s":""}</div></div>`;
+  });
+  h+="</div>";
+  return h;
+}
+function openCycleHTML(){
+  const st=cycleStart(),en=dd(st,27),today=iso(new Date()),a=admin(),fd=k=>new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{month:"short",day:"numeric"});
+  let cells="",tot=0;
+  for(let i=0;i<28;i++){
+    const k=dd(st,i),d=new Date(k+"T12:00:00"),op=S.shifts.filter(x=>x.date===k&&x.assigned===null).sort((x,y)=>x.start<y.start?-1:1);
+    tot+=op.length;
+    cells+=`<div class="cc ${k===today?"today":""}"><div class="cn">${d.getDate()}${i===0||d.getDate()===1?" "+d.toLocaleDateString("fr-CA",{month:"short"}):""}</div>${op.map(x=>`<div class="cp ${x.bids.includes(S.me)?"":"bd"}" style="cursor:pointer" data-a="goto" data-d="${k}"><span>${x.start}</span><span>${x.end}</span>${a&&x.bids.length?`<span>${x.bids.length} cand.</span>`:""}</div>`).join("")}</div>`;
+  }
+  return `<div class="week"><button class="btn s" data-a="cprev">‹</button><b>Cycle · ${fd(st)} – ${fd(en)}</b><button class="btn s" data-a="cnext">›</button></div><div class="sub" style="margin:0 0 8px">${tot} quart${tot>1?"s":""} disponible${tot>1?"s":""}${a?"":" · trait plein : vous avez posé votre candidature"} · touchez un quart pour ouvrir sa semaine</div><div class="wkscroll"><div class="cy">${["dim.","lun.","mar.","mer.","jeu.","ven.","sam."].map(t=>`<div class="cdh">${t}</div>`).join("")}${cells}</div></div>`;
+}
 function expAt(date,t){
   return S.shifts.some(x=>{
     if(x.assigned===null||emp(x.assigned).nw)return false;
@@ -176,8 +218,10 @@ function seed(){
     const dt=iso(new Date(m.getTime()+d*864e5));
     BASE.forEach((b,i)=>{
       if(d===2&&i===2)return;
-      const op=(d+i)%5===0;
-      S.shifts.push({id:id++,date:dt,start:b[0],end:b[1],role:"",assigned:op?null:ids[(d*6+i)%ids.length],bids:op?[ids[(d+i+1)%ids.length]]:[]});
+      let a=(d+i)%5===0?null:ids[(d*6+i)%ids.length],bd=a===null?[ids[(d+i+1)%ids.length]]:[];
+      const f=i===0&&d%2===0?2:i===1&&d%2===1&&d<26?3:0;
+      if(f){a=f;bd=[]}else if(a===2||a===3){a=null;bd=[ids[(d+i+5)%ids.length]]}
+      S.shifts.push({id:id++,date:dt,start:b[0],end:b[1],role:"",assigned:a,bids:bd});
     });
   }
   S.offs=[{id:id++,emp:3,type:"Congé",from:iso(new Date(m.getTime()+16*864e5)),to:iso(new Date(m.getTime()+17*864e5)),note:"",st:"approved"},
@@ -201,7 +245,7 @@ function shiftHTML(s,sd){
   }
   if(open&&a){
     h+='<div class="bids">'+(s.bids.length?'<div class="sub">Candidats</div>':'<div class="sub">Aucune candidature</div>');
-    s.bids.forEach(b=>{h+=`<div class="bid"><span${leave(b,s.date)?' style="opacity:.5"':""}>${esc(nm(b))}${emp(b).nw?" (nouveau)":""}${leave(b,s.date)?" · "+leave(b,s.date).toLowerCase():""}</span><button class="btn s p" data-a="assign" data-id="${s.id}" data-e="${b}">Assigner</button></div>`});
+    s.bids.forEach(b=>{h+=`<div class="bid"><span${leave(b,s.date)?' style="opacity:.5"':""}>${esc(nm(b))}${emp(b).nw?" (nouveau)":""}${leave(b,s.date)?" · "+leave(b,s.date).toLowerCase():""}${ot(b,s)}</span><button class="btn s p" data-a="assign" data-id="${s.id}" data-e="${b}">Assigner</button></div>`});
     h+="</div>";
   }
   if(a)h+=`<div class="acts">${open?"":`<button class="btn s" data-a="unassign" data-id="${s.id}">Désassigner</button>`}<button class="btn s d" data-a="del" data-id="${s.id}">Supprimer</button></div>`;
@@ -239,7 +283,8 @@ function reqHTML(){
 }
 function render(){
   const a=admin();
-  document.querySelector(".wrap").classList.toggle("wide",S.tab==="sched"&&(S.view==="week"||S.view==="cycle"));
+  const OPEN=S.tab==="open",sv=OPEN?S.ov:S.view;
+  document.querySelector(".wrap").classList.toggle("wide",(S.tab==="sched"&&["week","cycle","hours"].includes(S.view))||(S.tab==="open"&&["week","cycle"].includes(S.ov)));
   const pend=a?S.offs.filter(o=>o.st==="pending").length+S.swaps.filter(x=>x.st==="admin").length:S.swaps.filter(x=>x.to===S.me&&x.st==="peer").length;
   document.querySelectorAll(".tab").forEach(t=>{
     t.className="tab"+(t.dataset.t===S.tab?" on":"");
@@ -248,26 +293,27 @@ function render(){
   });
   let h=a&&S.adding&&S.tab!=="req"?formHTML():"";
   if(S.tab==="req")h+=reqHTML();
-  else if(S.tab==="sched"&&S.view==="cycle")h+=viewBtns()+cycleHTML();
-  else if(S.tab==="sched"){
+  else if(S.tab==="sched"&&S.view==="hours")h+=viewBtns()+hoursHTML();
+  else if((S.tab==="sched"||OPEN)&&sv==="cycle")h+=viewBtns(OPEN)+(OPEN?openCycleHTML():cycleHTML());
+  else if(S.tab==="sched"||OPEN){
     const m=monday(S.wk),e=new Date(m);e.setDate(m.getDate()+6),opt={month:"short",day:"numeric"};
     h+=`<div class="week"><button class="btn s" data-a="prev">‹</button><b>${m.toLocaleDateString("fr-CA",opt)} – ${e.toLocaleDateString("fr-CA",opt)}</b><button class="btn s" data-a="next">›</button></div>`;
-    h+=viewBtns();
-    h+='<div class="acts" style="margin:0 0 4px">'+(a?'<button class="btn s p" data-a="add">+ Nouveau quart</button><button class="btn s" data-a="fill">Ajouter les quarts de base manquants</button>':`<button class="btn s${S.mine?" p":""}" data-a="mine">Mes quarts seulement</button>`)+"</div>";
+    h+=viewBtns(OPEN);
+    if(!OPEN||a)h+='<div class="acts" style="margin:0 0 4px">'+(a?'<button class="btn s p" data-a="add">+ Nouveau quart</button><button class="btn s" data-a="fill">Ajouter les quarts de base manquants</button>':`<button class="btn s${S.mine?" p":""}" data-a="mine">Mes quarts seulement</button>`)+"</div>";
     const today=iso(new Date());
-    if(S.view==="week")h+=weekHTML(m,a,today);
+    if(sv==="week")h+=weekHTML(m,a,today,OPEN);
     else for(let i=0;i<7;i++){
       const d=new Date(m);d.setDate(m.getDate()+i);const k=iso(d);
-      const list=S.shifts.filter(s=>s.date===k&&(!S.mine||a||s.assigned===S.me)).sort((x,y)=>(x.start+x.end)<(y.start+y.end)?-1:1);
+      const list=S.shifts.filter(s=>s.date===k&&(OPEN?s.assigned===null:(!S.mine||a||s.assigned===S.me))).sort((x,y)=>(x.start+x.end)<(y.start+y.end)?-1:1);
       const n=BASE.filter(b=>S.shifts.some(s=>s.date===k&&s.start===b[0]&&s.end===b[1]&&s.assigned!==null)).length;
-      h+=`<div class="day"><h2 class="${k===today?"today":""}"><span>${d.toLocaleDateString("fr-CA",(S.view==="week"?{weekday:"short",day:"numeric"}:{weekday:"long",month:"short",day:"numeric"}))}${k===today&&S.view!=="week"?" · Aujourd’hui":""}</span><span class="cov ${n===6?"full":""}">${n}/6${S.view==="week"?"":" pourvus"}</span></h2>`;
-      h+=list.length?list.map(s=>shiftHTML(s,false)).join(""):'<div class="sub">Aucun quart</div>';
+      h+=`<div class="day"><h2 class="${k===today?"today":""}"><span>${d.toLocaleDateString("fr-CA",(S.view==="week"?{weekday:"short",day:"numeric"}:{weekday:"long",month:"short",day:"numeric"}))}${k===today&&S.view!=="week"?" · Aujourd’hui":""}</span>${OPEN?`<span class="cov" style="color:var(--open)">${list.length?list.length+" ouvert"+(list.length>1?"s":""):""}</span>`:`<span class="cov ${n===6?"full":""}">${n}/6 pourvus</span>`}</h2>`;
+      h+=list.length?list.map(s=>shiftHTML(s,false)).join(""):`<div class="sub">${OPEN?"Aucun quart disponible":"Aucun quart"}</div>`;
       h+="</div>";
     }
   }else{
     if(a)h+='<div class="acts" style="margin:0 0 8px"><button class="btn s p" data-a="add">+ Nouveau quart</button></div>';
     const ol=S.shifts.filter(s=>s.assigned===null).sort((x,y)=>(x.date+x.start)<(y.date+y.start)?-1:1);
-    h+=ol.length?ol.map(s=>shiftHTML(s,true)).join(""):'<div class="empty">Aucun quart disponible pour le moment.</div>';
+    h+=ol.length?'<div class="gw">'+ol.map(s=>shiftHTML(s,true)).join("")+"</div>":'<div class="empty">Aucun quart disponible pour le moment.</div>';
   }
   $("app").innerHTML=h;
 }
@@ -276,7 +322,8 @@ $("app").addEventListener("click",ev=>{
   const a=b.dataset.a,id=+b.dataset.id,s=S.shifts.find(x=>x.id===id),x=S.swaps.find(y=>y.id===id),o=S.offs.find(y=>y.id===id);
   if(a==="prev")S.wk--;else if(a==="next")S.wk++;
   else if(a==="mine")S.mine=!S.mine;
-  else if(a==="vlist")S.view="list";else if(a==="vweek")S.view="week";else if(a==="vcycle")S.view="cycle";else if(a==="cprev")S.cyo--;else if(a==="cnext")S.cyo++;
+  else if(a==="vlist")S.view="list";else if(a==="vweek")S.view="week";else if(a==="vcycle")S.view="cycle";else if(a==="vhours")S.view="hours";else if(a==="volist")S.ov="list";else if(a==="voweek")S.ov="week";else if(a==="vocycle")S.ov="cycle";
+  else if(a==="goto"){const d=new Date(b.dataset.d+"T12:00:00");S.wk=Math.round((d.getTime()-d.getDay()*864e5-monday(0).getTime())/6048e5);S.ov="week"}else if(a==="cprev")S.cyo--;else if(a==="cnext")S.cyo++;
   else if(a==="add")S.adding=true;
   else if(a==="cancel")S.adding=false;
   else if(a==="bid"){const i=s.bids.indexOf(S.me);i>-1?s.bids.splice(i,1):s.bids.push(S.me)}
