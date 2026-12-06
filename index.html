@@ -85,25 +85,48 @@ header select{width:auto}
 .gw{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
 .gw .shift{margin:0}
 .form{max-width:560px}
+.shift.sun{background:color-mix(in srgb,#facc15 15%,var(--card));border-color:color-mix(in srgb,#eab308 40%,var(--line))}
+.shift.moon{background:color-mix(in srgb,#3b82f6 13%,var(--card));border-color:color-mix(in srgb,#3b82f6 35%,var(--line))}
+.mo{position:fixed;inset:0;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;z-index:80;padding:16px}
+.mb{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:14px;padding:16px;max-width:380px;width:100%}
+.mb p{margin:8px 0 12px;color:var(--muted)}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));background:var(--card);color:var(--text);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.25);border-radius:12px;padding:8px 10px 8px 14px;display:flex;gap:12px;align-items:center;z-index:80;white-space:nowrap}
+.cyw{min-width:980px}
+.cl{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;padding:2px 5px;border-radius:6px;margin-top:3px;line-height:1.25}
+.cl.sun{background:color-mix(in srgb,#facc15 15%,var(--card))}
+.cl.moon{background:color-mix(in srgb,#3b82f6 13%,var(--card))}
+.cl.opn{border:1px dashed var(--open)}
+.cl.miss{border:1px dashed var(--line);color:var(--muted)}
+.cl select{font-size:12px;padding:3px 4px;border-radius:6px}
+.cl .btn.s{padding:1px 8px;font-size:12px}
+.rw{color:var(--danger);font-style:normal;font-weight:700}
+.police+.police{margin-left:6px}
+#pf{position:fixed;inset:0;display:none;pointer-events:none;z-index:50;opacity:.65}
+#fl{position:fixed;left:0;right:0;bottom:0;height:34vh;display:none;pointer-events:none;z-index:49;overflow:hidden;background:linear-gradient(to top,rgba(251,120,40,.2),transparent)}
+#fc{display:block;width:100%;height:100%;opacity:.85}
+.pf,.pf *{cursor:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='40'%20height='40'%20viewBox='0%200%2040%2040'%20fill='none'%3E%3Cg%20transform='rotate%2835%2020%2020%29'%20stroke='white'%20stroke-width='1.5'%20stroke-linejoin='round'%3E%3Cpath%20d='M17%2026%20L19%2037%20L24%2037%20L23%2027%20Z'%20fill='%231f2937'/%3E%3Crect%20x='29'%20y='12'%20width='9'%20height='16'%20rx='3'%20fill='%2378716c'/%3E%3Crect%20x='24'%20y='10'%20width='5'%20height='20'%20rx='1.5'%20fill='%23f59e0b'/%3E%3Cpath%20d='M10%2014%20L24%2011%20L24%2029%20L10%2026%20Z'%20fill='%23dc2626'/%3E%3Crect%20x='4'%20y='15'%20width='6'%20height='10'%20rx='1.5'%20fill='%239ca3af'/%3E%3C/g%3E%3C/svg%3E") 7 11,pointer!important}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header><h1>Répartition Mirabel</h1><div style="display:flex;gap:6px;align-items:center"><select id="who" aria-label="Affiché en tant que"></select><button class="btn s" id="theme" aria-label="Thème"></button></div></header>
-  <button class="police" id="police">Mode Police</button>
+  <button class="police" id="police">Mode Police</button><button class="police" id="pompier">Mode Pompier</button>
   <div class="tabs">
     <button class="tab" data-t="sched">Horaire</button>
     <button class="tab" data-t="open">Disponibles</button>
     <button class="tab" data-t="req">Demandes</button>
   </div>
   <div id="app"></div>
+  <div id="ov"></div>
+  <div id="fl"></div>
+  <div id="pf"></div>
   <div id="pl"></div>
   <p class="note">Prototype avec données fictives. Utilisez le menu en haut pour passer de la vue administrateur à la vue employé.</p>
 </div>
 <script>
 const EMP=[{"id":1,"name":"Francis (Admin)","admin":1},{"id":2,"name":"Stéphanie"},{"id":3,"name":"Nathalie"},{"id":4,"name":"Maria"},{"id":5,"name":"Nancy"},{"id":6,"name":"Audrey-Ann"},{"id":7,"name":"Cassandra"},{"id":8,"name":"Noémie"},{"id":9,"name":"Karell"},{"id":10,"name":"Claudia"},{"id":11,"name":"Carolane"},{"id":12,"name":"Amélie"},{"id":13,"name":"Tatiana"},{"id":14,"name":"Abby"},{"id":15,"name":"Sarah-Maude"},{"id":16,"name":"Audrey"},{"id":17,"name":"Alexandre"},{"id":18,"name":"Alexandrine"},{"id":19,"name":"Zachary"},{"id":20,"name":"Michael"},{"id":21,"name":"Félix"},{"id":22,"name":"Leffie"},{"id":23,"name":"Chloé"},{"id":24,"name":"Kim","nw":1}];
 const BASE=[["07:00","19:00"],["07:30","19:30"],["08:00","16:00"],["16:00","00:00"],["19:00","07:00"],["19:30","07:30"]];
-const KEY="sched-proto-v7";
+const KEY="sched-proto-v8";
 const S={me:2,view:innerWidth>=900?"week":"list",tab:"sched",cyo:0,cyEmp:0,ov:innerWidth>=900?"week":"list",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
 const $=id=>document.getElementById(id);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -185,15 +208,62 @@ function hoursHTML(){
   h+="</div>";
   return h;
 }
+const REST_H=8;
+const dn=d=>Math.round(new Date(d+"T12:00:00")/864e5);
+const ab=x=>{const[a,b]=rng(x),o=dn(x.date)*1440;return[o+a,o+b]};
+function restInfo(id,s){
+  const[s0,s1]=ab(s);let w=null;
+  S.shifts.forEach(x=>{
+    if(x.id===s.id||x.assigned!==id||Math.abs(dn(x.date)-dn(s.date))>2)return;
+    const[x0,x1]=ab(x),gap=x1<=s0?s0-x1:s1<=x0?x0-s1:-1;
+    if(gap<REST_H*60&&(!w||gap<w.gap))w={gap,x,before:x1<=s0};
+  });
+  return w;
+}
+const restTxt=r=>r.gap<0?`chevauche ${fmtDay(r.x.date)} ${r.x.start}–${r.x.end}`:`repos de ${Math.round(r.gap/6)/10} h ${r.before?"après":"avant"} ${fmtDay(r.x.date)} ${r.x.start}–${r.x.end}`;
+const rt=(b,s)=>{const r=restInfo(b,s);return r?`<br><span style="color:var(--danger)">⚠ ${esc(restTxt(r))}</span>`:""};
+function assignSel(x){
+  const emps=EMP.filter(e=>!e.admin);
+  const opt=e=>{const m=[],l=leave(e.id,x.date);if(l)m.push(l.toLowerCase());if(restInfo(e.id,x))m.push("repos");if(cycleHours(e.id,x.date)+hOf(x)>MAXH)m.push("heures");
+    return `<option value="${e.id}"${l?' style="color:#9ca3af"':""}>${e.name}${e.nw?" (nouveau)":""}${m.length?" ⚠ "+m.join(", "):""}</option>`};
+  const c=emps.filter(e=>x.bids.includes(e.id)),o=emps.filter(e=>!x.bids.includes(e.id));
+  return `<select data-as="${x.id}"><option value="">Assigner…${c.length?" ("+c.length+" cand.)":""}</option>${c.length?`<optgroup label="Candidats">${c.map(opt).join("")}</optgroup>`:""}<optgroup label="Autres">${o.map(opt).join("")}</optgroup></select>`;
+}
 function openCycleHTML(){
   const st=cycleStart(),en=dd(st,27),today=iso(new Date()),a=admin(),fd=k=>new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{month:"short",day:"numeric"});
-  let cells="",tot=0;
+  let cells="",nOpen=0,nBad=0;
   for(let i=0;i<28;i++){
-    const k=dd(st,i),d=new Date(k+"T12:00:00"),op=S.shifts.filter(x=>x.date===k&&x.assigned===null).sort((x,y)=>x.start<y.start?-1:1);
-    tot+=op.length;
-    cells+=`<div class="cc ${k===today?"today":""}"><div class="cn">${d.getDate()}${i===0||d.getDate()===1?" "+d.toLocaleDateString("fr-CA",{month:"short"}):""}</div>${op.map(x=>`<div class="cp ${x.bids.includes(S.me)?"":"bd"}" style="cursor:pointer" data-a="goto" data-d="${k}"><span>${x.start}</span><span>${x.end}</span>${a&&x.bids.length?`<span>${x.bids.length} cand.</span>`:""}</div>`).join("")}</div>`;
+    const k=dd(st,i),d=new Date(k+"T12:00:00"),day=S.shifts.filter(x=>x.date===k),it=[];
+    day.forEach(x=>{
+      const cls="cl "+(T(x.start)>=720?"moon":"sun"),lab=BASE.some(b=>b[0]===x.start&&b[1]===x.end)?x.start:x.start+"–"+x.end;
+      if(x.assigned!==null){
+        const r=restInfo(x.assigned,x);if(r)nBad++;
+        it.push({k:x.start+x.end,h:`<div class="${cls}" title="${esc(x.start+" – "+x.end)}"><span>${lab}</span> <b>${esc(nm(x.assigned))}</b>${r?` <i class="rw" title="${esc(restTxt(r))}">⚠</i>`:""}</div>`});
+      }else{
+        nOpen++;
+        const mine=x.bids.includes(S.me),r=a?null:restInfo(S.me,x);
+        it.push({k:x.start+x.end,h:`<div class="${cls} opn" title="${esc(x.start+" – "+x.end)}"><span>${lab}</span>${a?assignSel(x):` <button class="btn s ${mine?"":"p"}" data-a="bid" data-id="${x.id}">${mine?"Retirer":"Postuler"}</button>${r?` <i class="rw" title="${esc(restTxt(r))}">⚠</i>`:""}`}</div>`});
+      }
+    });
+    BASE.forEach((b,bi)=>{if(!day.some(x=>x.start===b[0]&&x.end===b[1]))it.push({k:b[0]+b[1],h:`<div class="cl miss"><span>${b[0]}</span> manquant${a?` <button class="btn s" data-a="mk" data-d="${k}" data-b="${bi}">+</button>`:""}</div>`})});
+    it.sort((x,y)=>x.k<y.k?-1:1);
+    cells+=`<div class="cc ${k===today?"today":""}"><div class="cn">${d.getDate()}${i===0||d.getDate()===1?" "+d.toLocaleDateString("fr-CA",{month:"short"}):""}</div>${it.map(z=>z.h).join("")}</div>`;
   }
-  return `<div class="week"><button class="btn s" data-a="cprev">‹</button><b>Cycle · ${fd(st)} – ${fd(en)}</b><button class="btn s" data-a="cnext">›</button></div><div class="sub" style="margin:0 0 8px">${tot} quart${tot>1?"s":""} disponible${tot>1?"s":""}${a?"":" · trait plein : vous avez posé votre candidature"} · touchez un quart pour ouvrir sa semaine</div><div class="wkscroll"><div class="cy">${["dim.","lun.","mar.","mer.","jeu.","ven.","sam."].map(t=>`<div class="cdh">${t}</div>`).join("")}${cells}</div></div>`;
+  return `<div class="week"><button class="btn s" data-a="cprev">‹</button><b>Cycle · ${fd(st)} – ${fd(en)}</b><button class="btn s" data-a="cnext">›</button></div><div class="sub" style="margin:0 0 8px">${nOpen} quart${nOpen>1?"s":""} à pourvoir${nBad?` · <span style="color:var(--danger);font-weight:700">${nBad} conflit${nBad>1?"s":""} de repos</span>`:""} · ⚠ = moins de ${REST_H} h de repos entre deux quarts</div><div class="wkscroll"><div class="cy cyw">${["dim.","lun.","mar.","mer.","jeu.","ven.","sam."].map(t=>`<div class="cdh">${t}</div>`).join("")}${cells}</div></div>`;
+}
+let undoT=null;
+function doDel(id){
+  const at=S.shifts.findIndex(x=>x.id===id);if(at<0)return;
+  S.undo={s:S.shifts[at],at,sw:S.swaps.filter(y=>y.shift===id)};
+  S.shifts.splice(at,1);S.swaps=S.swaps.filter(y=>y.shift!==id);
+  clearTimeout(undoT);undoT=setTimeout(()=>{S.undo=null;renderOv()},15000);
+}
+function renderOv(){
+  let h="";
+  const s=S.confirmDel&&S.shifts.find(x=>x.id===S.confirmDel);
+  if(admin()&&s){const n=s.bids.length;h+=`<div class="mo"><div class="mb"><b>Supprimer ce quart ?</b><p>${fmtDay(s.date)} · ${s.start} – ${s.end}<br>${n} personne${n>1?"s ont posé leur":" a posé sa"} candidature : ${s.bids.map(b=>esc(nm(b))).join(", ")}.</p><div class="acts"><button class="btn" data-a="delno">Garder le quart</button><button class="btn p" style="background:var(--danger);border-color:var(--danger);color:#fff" data-a="delyes" data-id="${s.id}">Supprimer</button></div></div></div>`}
+  if(admin()&&S.undo)h+='<div class="toast"><span>Quart supprimé</span><button class="btn s" data-a="undo">Annuler la suppression</button></div>';
+  $("ov").innerHTML=h;
 }
 function expAt(date,t){
   return S.shifts.some(x=>{
@@ -221,6 +291,7 @@ function seed(){
       let a=(d+i)%5===0?null:ids[(d*6+i)%ids.length],bd=a===null?[ids[(d+i+1)%ids.length]]:[];
       const f=i===0&&d%2===0?2:i===1&&d%2===1&&d<26?3:0;
       if(f){a=f;bd=[]}else if(a===2||a===3){a=null;bd=[ids[(d+i+5)%ids.length]]}
+      if((d===10&&i===5)||(d===11&&i===2)){a=4;bd=[]}
       S.shifts.push({id:id++,date:dt,start:b[0],end:b[1],role:"",assigned:a,bids:bd});
     });
   }
@@ -232,11 +303,12 @@ function load(){try{const r=localStorage.getItem(KEY);if(r){Object.assign(S,JSON
 
 function shiftHTML(s,sd){
   const a=admin(),open=s.assigned===null,sw=S.swaps.find(x=>x.shift===s.id&&(x.st==="peer"||x.st==="admin"));
-  let h=`<div class="shift"><div class="row"><div><div class="time">${sd?fmtDay(s.date)+" · ":""}${s.start} – ${s.end}</div><div class="sub">${open?"Non assigné":esc(nm(s.assigned))+(emp(s.assigned).nw?" (nouveau)":"")}${s.role?" · "+esc(s.role):""}</div></div>`;
+  let h=`<div class="shift ${T(s.start)>=720?"moon":"sun"}"><div class="row"><div><div class="time">${T(s.start)>=720?"🌙":"☀️"} ${sd?fmtDay(s.date)+" · ":""}${s.start} – ${s.end}</div><div class="sub">${open?"Non assigné":esc(nm(s.assigned))+(emp(s.assigned).nw?" (nouveau)":"")}${s.role?" · "+esc(s.role):""}</div></div>`;
   h+=open?`<span class="tag open">Ouvert${s.bids.length?" · "+s.bids.length+" candidature"+(s.bids.length>1?"s":""):""}</span>`:`<span class="tag ok">${s.assigned===S.me?"Vous":"Assigné"}</span>`;
   h+="</div>";
   if(!buddyOK(s))h+='<div class="warn">⚠ Nouvel employé : aucun collègue expérimenté pendant tout le quart</div>';
   if(!open&&away(s.assigned,s.date))h+='<div class="warn">⚠ La personne assignée est en congé approuvé</div>';
+  if(!open){const r=restInfo(s.assigned,s);if(r)h+=`<div class="warn">⚠ ${esc(restTxt(r))}</div>`}
   if(sw)h+=`<div class="sub">Échange en attente : ${nm(sw.from)} → ${nm(sw.to)}</div>`;
   if(open&&!a){const b=s.bids.includes(S.me);h+=`<div class="acts"><button class="btn s ${b?"":"p"}" data-a="bid" data-id="${s.id}">${b?"Retirer ma candidature":"Poser ma candidature"}</button></div>`}
   if(!open&&!a&&s.assigned===S.me&&!sw){
@@ -245,7 +317,7 @@ function shiftHTML(s,sd){
   }
   if(open&&a){
     h+='<div class="bids">'+(s.bids.length?'<div class="sub">Candidats</div>':'<div class="sub">Aucune candidature</div>');
-    s.bids.forEach(b=>{h+=`<div class="bid"><span${leave(b,s.date)?' style="opacity:.5"':""}>${esc(nm(b))}${emp(b).nw?" (nouveau)":""}${leave(b,s.date)?" · "+leave(b,s.date).toLowerCase():""}${ot(b,s)}</span><button class="btn s p" data-a="assign" data-id="${s.id}" data-e="${b}">Assigner</button></div>`});
+    s.bids.forEach(b=>{h+=`<div class="bid"><span${leave(b,s.date)?' style="opacity:.5"':""}>${esc(nm(b))}${emp(b).nw?" (nouveau)":""}${leave(b,s.date)?" · "+leave(b,s.date).toLowerCase():""}${ot(b,s)}${rt(b,s)}</span><button class="btn s p" data-a="assign" data-id="${s.id}" data-e="${b}">Assigner</button></div>`});
     h+="</div>";
   }
   if(a)h+=`<div class="acts">${open?"":`<button class="btn s" data-a="unassign" data-id="${s.id}">Désassigner</button>`}<button class="btn s d" data-a="del" data-id="${s.id}">Supprimer</button></div>`;
@@ -315,21 +387,25 @@ function render(){
     const ol=S.shifts.filter(s=>s.assigned===null).sort((x,y)=>(x.date+x.start)<(y.date+y.start)?-1:1);
     h+=ol.length?'<div class="gw">'+ol.map(s=>shiftHTML(s,true)).join("")+"</div>":'<div class="empty">Aucun quart disponible pour le moment.</div>';
   }
-  $("app").innerHTML=h;
+  $("app").innerHTML=h;renderOv();
 }
-$("app").addEventListener("click",ev=>{
+document.addEventListener("click",ev=>{
   const b=ev.target.closest("[data-a]");if(!b)return;
   const a=b.dataset.a,id=+b.dataset.id,s=S.shifts.find(x=>x.id===id),x=S.swaps.find(y=>y.id===id),o=S.offs.find(y=>y.id===id);
   if(a==="prev")S.wk--;else if(a==="next")S.wk++;
   else if(a==="mine")S.mine=!S.mine;
   else if(a==="vlist")S.view="list";else if(a==="vweek")S.view="week";else if(a==="vcycle")S.view="cycle";else if(a==="vhours")S.view="hours";else if(a==="volist")S.ov="list";else if(a==="voweek")S.ov="week";else if(a==="vocycle")S.ov="cycle";
+  else if(a==="mk"){const bs=BASE[+b.dataset.b];S.shifts.push({id:S.nid++,date:b.dataset.d,start:bs[0],end:bs[1],role:"",assigned:null,bids:[]})}
   else if(a==="goto"){const d=new Date(b.dataset.d+"T12:00:00");S.wk=Math.round((d.getTime()-d.getDay()*864e5-monday(0).getTime())/6048e5);S.ov="week"}else if(a==="cprev")S.cyo--;else if(a==="cnext")S.cyo++;
   else if(a==="add")S.adding=true;
   else if(a==="cancel")S.adding=false;
   else if(a==="bid"){const i=s.bids.indexOf(S.me);i>-1?s.bids.splice(i,1):s.bids.push(S.me)}
   else if(a==="assign"){s.assigned=+b.dataset.e;s.bids=[]}
   else if(a==="unassign")s.assigned=null;
-  else if(a==="del"){S.shifts=S.shifts.filter(y=>y.id!==id);S.swaps=S.swaps.filter(y=>y.shift!==id)}
+  else if(a==="del"){if(s.bids.length)S.confirmDel=id;else doDel(id)}
+  else if(a==="delyes"){S.confirmDel=0;doDel(id)}
+  else if(a==="delno")S.confirmDel=0;
+  else if(a==="undo"&&S.undo){const u=S.undo;S.shifts.splice(Math.min(u.at,S.shifts.length),0,u.s);S.swaps=S.swaps.concat(u.sw);S.undo=null}
   else if(a==="create"){
     const date=$("f-date").value,w=$("f-who").value;if(!date||!$("f-start").value||!$("f-end").value)return;
     S.shifts.push({id:S.nid++,date,start:$("f-start").value,end:$("f-end").value,role:$("f-role").value.trim(),assigned:w?+w:null,bids:[]});S.adding=false;
@@ -354,6 +430,7 @@ $("app").addEventListener("click",ev=>{
 document.addEventListener("click",ev=>{const t=ev.target.closest(".tab");if(t){S.tab=t.dataset.t;S.adding=false;render()}});
 document.addEventListener("change",ev=>{
   if(ev.target.id==="cy-emp"){S.cyEmp=ev.target.value;render()}
+  if(ev.target.dataset.as&&ev.target.value){const x=S.shifts.find(y=>y.id===+ev.target.dataset.as);if(x){x.assigned=+ev.target.value;x.bids=[];save();render()}}
   if(ev.target.id==="f-date"){const w=$("f-who"),v=w.value;w.innerHTML=whoOpts(ev.target.value);w.value=v}
   if(ev.target.id==="f-base"&&ev.target.value!==""){const b=BASE[+ev.target.value];$("f-start").value=b[0];$("f-end").value=b[1]}
 });
@@ -362,6 +439,7 @@ sel.innerHTML=EMP.map(e=>`<option value="${e.id}">${e.name}</option>`).join("");
 sel.onchange=()=>{S.me=+sel.value;S.adding=false;S.swapFor=0;S.mine=false;save();render()};
 let pol=false,plT=null;
 function police(on){
+  if(on&&pomp)pompier(false);
   const o=$("pl"),b=$("police");pol=on;clearInterval(plT);document.documentElement.classList.toggle("pm",on);
   if(on){
     o.style.display="block";b.textContent="Arrêter le mode police";
@@ -371,7 +449,50 @@ function police(on){
   }else{o.style.display="none";b.textContent="Mode Police"}
 }
 $("police").onclick=()=>police(!pol);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pol)police(false)});
+let pomp=false,pfT=null,flT=0,flSpr=null;
+function flameStart(){
+  const f=$("fl");let cv=$("fc");
+  if(!cv){cv=document.createElement("canvas");cv.id="fc";f.appendChild(cv)}
+  if(!flSpr)flSpr=[[255,250,220],[255,225,120],[255,170,50],[245,110,25],[215,60,15],[150,25,10]].map(c=>{
+    const k=document.createElement("canvas");k.width=k.height=64;const x=k.getContext("2d"),g=x.createRadialGradient(32,32,0,32,32,32);
+    g.addColorStop(0,`rgba(${c},1)`);g.addColorStop(.4,`rgba(${c},.4)`);g.addColorStop(1,`rgba(${c},0)`);x.fillStyle=g;x.fillRect(0,0,64,64);return k});
+  const W=cv.width=Math.ceil(innerWidth/2),H=cv.height=Math.max(60,Math.ceil(f.clientHeight/2)),ctx=cv.getContext("2d");
+  let t=0,P=[];
+  const hot=x=>.55+.45*Math.sin(x*.018+t*.9)*Math.sin(x*.007-t*.5+1.3);
+  const step=()=>{
+    t+=.016;ctx.clearRect(0,0,W,H);ctx.globalCompositeOperation="lighter";
+    for(let i=0,n=Math.max(2,Math.round(W/50));i<n;i++){
+      let x=0;for(let k=0;k<4;k++){x=Math.random()*W;if(Math.random()<hot(x))break}
+      const h=hot(x);P.push({x,l:0,sp:(.55+Math.random()*.7)*(.7+h*.7),ph:Math.random()*6.28,fq:1.5+Math.random()*2.5,sz:(8+Math.random()*9)*(.6+h*.7),h});
+    }
+    P=P.filter(p=>p.l<1);
+    P.forEach(p=>{
+      p.l+=.012*p.sp;
+      const y=H+4-p.l*H*.95*(.45+.55*p.h),x=p.x+Math.sin(t*p.fq+p.ph)*p.l*12+Math.sin(t*.7+p.x*.01)*p.l*8;
+      const sz=p.sz*(1-p.l*.7),st=Math.min(5,Math.floor(p.l*5.5+(1-p.h)*1.3));
+      ctx.globalAlpha=Math.pow(1-p.l,1.3)*.3*(.5+p.h*.5);
+      ctx.drawImage(flSpr[st],x-sz,y-sz*1.3,sz*2,sz*2.6);
+    });
+    ctx.globalAlpha=1;
+  };
+  for(let i=0;i<90;i++)step();
+  if(window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  const loop=()=>{step();flT=requestAnimationFrame(loop)};flT=requestAnimationFrame(loop);
+}
+function pompier(on){
+  const o=$("pf"),f=$("fl"),b=$("pompier");pomp=on;clearInterval(pfT);cancelAnimationFrame(flT);
+  document.documentElement.classList.toggle("pf",on);
+  if(on){
+    if(pol)police(false);
+    b.textContent="Arrêter le mode pompier";f.style.display="block";o.style.display="block";
+    flameStart();
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){o.style.background="linear-gradient(90deg,#dc2626 50%,#fef08a 50%)";return}
+    const seq=["#dc2626","transparent","#fef08a","transparent"];let i=0;
+    const step=()=>{o.style.background=seq[i++%4]};step();pfT=setInterval(step,170);
+  }else{o.style.display="none";f.style.display="none";b.textContent="Mode Pompier"}
+}
+$("pompier").onclick=()=>pompier(!pomp);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(pol)police(false);if(pomp)pompier(false)}});
 let th="auto";try{th=localStorage.getItem("sched-theme")||"auto"}catch(e){}
 function applyTheme(){
   const r=document.documentElement;
