@@ -108,6 +108,8 @@ header select{width:auto}
 .pf,.pf *{cursor:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='40'%20height='40'%20viewBox='0%200%2040%2040'%20fill='none'%3E%3Cg%20transform='rotate%2835%2020%2020%29'%20stroke='white'%20stroke-width='1.5'%20stroke-linejoin='round'%3E%3Cpath%20d='M17%2026%20L19%2037%20L24%2037%20L23%2027%20Z'%20fill='%231f2937'/%3E%3Crect%20x='29'%20y='12'%20width='9'%20height='16'%20rx='3'%20fill='%2378716c'/%3E%3Crect%20x='24'%20y='10'%20width='5'%20height='20'%20rx='1.5'%20fill='%23f59e0b'/%3E%3Cpath%20d='M10%2014%20L24%2011%20L24%2029%20L10%2026%20Z'%20fill='%23dc2626'/%3E%3Crect%20x='4'%20y='15'%20width='6'%20height='10'%20rx='1.5'%20fill='%239ca3af'/%3E%3C/g%3E%3C/svg%3E") 7 11,pointer!important}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
 .logo{width:44px;height:44px;flex:none;background:#fff;border-radius:10px;padding:2px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
+.bid.rec{background:color-mix(in srgb,var(--ok) 14%,transparent);border-radius:8px;padding:3px 6px}
+.bids .acts select{font-size:14px}
 </style>
 </head>
 <body>
@@ -224,13 +226,14 @@ function restInfo(id,s){
   return w;
 }
 const restTxt=r=>r.gap<0?`chevauche ${fmtDay(r.x.date)} ${r.x.start}–${r.x.end}`:`repos de ${Math.round(r.gap/6)/10} h ${r.before?"après":"avant"} ${fmtDay(r.x.date)} ${r.x.start}–${r.x.end}`;
+const rec=(b,s)=>!leave(b,s.date)&&!restInfo(b,s)&&cycleHours(b,s.date)+hOf(s)<=MAXH;
 const rt=(b,s)=>{const r=restInfo(b,s);return r?`<br><span style="color:var(--danger)">⚠ ${esc(restTxt(r))}</span>`:""};
 function assignSel(x){
   const emps=EMP.filter(e=>!e.admin);
-  const opt=e=>{const m=[],l=leave(e.id,x.date);if(l)m.push(l.toLowerCase());if(restInfo(e.id,x))m.push("repos");if(cycleHours(e.id,x.date)+hOf(x)>MAXH)m.push("heures");
-    return `<option value="${e.id}"${l?' style="color:#9ca3af"':""}>${e.name}${e.nw?" (nouveau)":""}${m.length?" ⚠ "+m.join(", "):""}</option>`};
-  const c=emps.filter(e=>x.bids.includes(e.id)),o=emps.filter(e=>!x.bids.includes(e.id));
-  return `<select data-as="${x.id}"><option value="">Assigner…${c.length?" ("+c.length+" cand.)":""}</option>${c.length?`<optgroup label="Candidats">${c.map(opt).join("")}</optgroup>`:""}<optgroup label="Autres">${o.map(opt).join("")}</optgroup></select>`;
+  const warn=e=>{const m=[],l=leave(e.id,x.date);if(l)m.push(l.toLowerCase());if(restInfo(e.id,x))m.push("repos");if(cycleHours(e.id,x.date)+hOf(x)>MAXH)m.push("heures");return m};
+  const opt=(e,star)=>{const m=warn(e),l=leave(e.id,x.date);return `<option value="${e.id}"${l?' style="color:#9ca3af"':""}>${star&&!m.length?"★ ":""}${e.name}${e.nw?" (nouveau)":""}${m.length?" ⚠ "+m.join(", "):""}</option>`};
+  const c=emps.filter(e=>x.bids.includes(e.id)).sort((a,b)=>warn(a).length-warn(b).length),o=emps.filter(e=>!x.bids.includes(e.id));
+  return `<select data-as="${x.id}"><option value="">Assigner à…${c.length?" ("+c.length+" cand.)":""}</option>${c.length?`<optgroup label="★ Candidats">${c.map(e=>opt(e,1)).join("")}</optgroup>`:""}<optgroup label="${c.length?"Autres employés":"Tous les employés"}">${o.map(e=>opt(e,0)).join("")}</optgroup></select>`;
 }
 function openCycleHTML(){
   const st=cycleStart(),en=dd(st,27),today=iso(new Date()),a=admin(),fd=k=>new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{month:"short",day:"numeric"});
@@ -318,11 +321,7 @@ function shiftHTML(s,sd){
     if(S.swapFor===s.id)h+=`<div class="acts"><select id="sw-to" style="width:auto">${EMP.filter(e=>!e.admin&&e.id!==S.me).map(e=>`<option value="${e.id}">${e.name}</option>`).join("")}</select><button class="btn s p" data-a="swapsend" data-id="${s.id}">Envoyer</button><button class="btn s" data-a="swapcancel">Annuler</button></div>`;
     else h+=`<div class="acts"><button class="btn s" data-a="swapopen" data-id="${s.id}">Proposer un échange</button></div>`;
   }
-  if(open&&a){
-    h+='<div class="bids">'+(s.bids.length?'<div class="sub">Candidats</div>':'<div class="sub">Aucune candidature</div>');
-    s.bids.forEach(b=>{h+=`<div class="bid"><span${leave(b,s.date)?' style="opacity:.5"':""}>${esc(nm(b))}${emp(b).nw?" (nouveau)":""}${leave(b,s.date)?" · "+leave(b,s.date).toLowerCase():""}${ot(b,s)}${rt(b,s)}</span><button class="btn s p" data-a="assign" data-id="${s.id}" data-e="${b}">Assigner</button></div>`});
-    h+="</div>";
-  }
+  if(open&&a)h+=`<div class="acts">${assignSel(s)}</div>`;
   if(a)h+=`<div class="acts">${open?"":`<button class="btn s" data-a="unassign" data-id="${s.id}">Désassigner</button>`}<button class="btn s d" data-a="del" data-id="${s.id}">Supprimer</button></div>`;
   return h+"</div>";
 }
