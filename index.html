@@ -65,6 +65,17 @@ header select{width:auto}
 .wc:empty{border:1px dashed var(--line);border-radius:12px;min-height:52px;opacity:.6}
 .wc .shift{margin:0;flex:1}
 .wk .row{flex-direction:column;align-items:flex-start;gap:6px}
+.cy{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;min-width:340px}
+.cdh{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);text-align:center}
+.cc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:4px;min-height:84px;min-width:0}
+.cc.today{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.cn{font-size:12px;color:var(--muted);font-weight:700}
+.cp{background:var(--accent);color:var(--accent-t);border-radius:8px;padding:3px 4px;font-size:12px;line-height:1.25;text-align:center;margin-top:3px}
+.cp span{display:block}
+.cp.lv{background:var(--line);color:var(--muted)}
+.cp.bd{background:transparent;color:var(--open);border:1px dashed var(--open)}
+.cp.cv{background:var(--open-bg);color:var(--danger);font-weight:700}
+.cp.cv.full{background:var(--ok-bg);color:var(--ok)}
 </style>
 </head>
 <body>
@@ -83,11 +94,11 @@ header select{width:auto}
 <script>
 const EMP=[{"id":1,"name":"Francis (Admin)","admin":1},{"id":2,"name":"Stéphanie"},{"id":3,"name":"Nathalie"},{"id":4,"name":"Maria"},{"id":5,"name":"Nancy"},{"id":6,"name":"Audrey-Ann"},{"id":7,"name":"Cassandra"},{"id":8,"name":"Noémie"},{"id":9,"name":"Karell"},{"id":10,"name":"Claudia"},{"id":11,"name":"Carolane"},{"id":12,"name":"Amélie"},{"id":13,"name":"Tatiana"},{"id":14,"name":"Abby"},{"id":15,"name":"Sarah-Maude"},{"id":16,"name":"Audrey"},{"id":17,"name":"Alexandre"},{"id":18,"name":"Alexandrine"},{"id":19,"name":"Zachary"},{"id":20,"name":"Michael"},{"id":21,"name":"Félix"},{"id":22,"name":"Leffie"},{"id":23,"name":"Chloé"},{"id":24,"name":"Kim","nw":1}];
 const BASE=[["07:00","19:00"],["07:30","19:30"],["08:00","16:00"],["16:00","00:00"],["19:00","07:00"],["19:30","07:30"]];
-const KEY="sched-proto-v5";
-const S={me:2,view:innerWidth>=900?"week":"list",tab:"sched",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
+const KEY="sched-proto-v6";
+const S={me:2,view:innerWidth>=900?"week":"list",tab:"sched",cyo:0,cyEmp:0,wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
 const $=id=>document.getElementById(id);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-const monday=o=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7)+o*7);return d};
+const monday=o=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-d.getDay()+o*7);return d};
 const dd=(s,n)=>{const d=new Date(s+"T12:00:00");d.setDate(d.getDate()+n);return iso(d)};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const emp=id=>EMP.find(e=>e.id===id);
@@ -112,6 +123,36 @@ function weekHTML(m,a,today){
   rows.forEach(r=>keys.forEach(k=>{h+=`<div class="wc">${vis.filter(x=>x.date===k&&kk(x)===r).map(x=>shiftHTML(x,false)).join("")}</div>`}));
   return h+"</div></div>";
 }
+const ANCHOR="2026-11-22";
+const viewBtns=()=>`<div class="acts" style="margin:0 0 8px">${[["list","Liste"],["week","Semaine"],["cycle","Cycle"]].map(([v,t])=>`<button class="btn s${S.view===v?" p":""}" data-a="v${v}">${t}</button>`).join("")}</div>`;
+function cycleStart(){
+  const diff=Math.round((new Date(iso(new Date())+"T12:00:00")-new Date(ANCHOR+"T12:00:00"))/864e5);
+  return dd(ANCHOR,(Math.floor(diff/28)+S.cyo)*28);
+}
+function cycleHTML(){
+  const st=cycleStart(),en=dd(st,27),today=iso(new Date()),sel=S.cyEmp||(admin()?"all":String(S.me)),all=sel==="all",id=+sel;
+  const fd=k=>new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{month:"short",day:"numeric"});
+  const mine=all?[]:S.shifts.filter(x=>x.date>=st&&x.date<=en&&x.assigned===id);
+  const hrs=Math.round(mine.reduce((t,x)=>{const[a,b]=rng(x);return t+(b-a)/60},0)*10)/10;
+  let full=0,cells="";
+  for(let i=0;i<28;i++){
+    const k=dd(st,i),d=new Date(k+"T12:00:00"),n=BASE.filter(b=>S.shifts.some(x=>x.date===k&&x.start===b[0]&&x.end===b[1]&&x.assigned!==null)).length;
+    if(n===6)full++;
+    let c="";
+    if(all)c=`<div class="cp cv ${n===6?"full":""}">${n}/6</div>`;
+    else{
+      S.shifts.filter(x=>x.date===k&&x.assigned===id).sort((x,y)=>x.start<y.start?-1:1).forEach(x=>{c+=`<div class="cp"><span>${x.start}</span><span>${x.end}</span></div>`});
+      S.shifts.filter(x=>x.date===k&&x.assigned===null&&x.bids.includes(id)).forEach(x=>{c+=`<div class="cp bd"><span>${x.start}</span><span>${x.end}</span></div>`});
+      const l=leave(id,k);if(l)c+=`<div class="cp lv">${esc(l.toLowerCase())}</div>`;
+    }
+    cells+=`<div class="cc ${k===today?"today":""}"><div class="cn">${d.getDate()}${i===0||d.getDate()===1?" "+d.toLocaleDateString("fr-CA",{month:"short"}):""}</div>${c}</div>`;
+  }
+  let h=`<div class="week"><button class="btn s" data-a="cprev">‹</button><b>Cycle · ${fd(st)} – ${fd(en)}</b><button class="btn s" data-a="cnext">›</button></div>`;
+  h+=`<div class="acts" style="margin:0 0 6px"><select id="cy-emp" style="width:auto"><option value="all"${all?" selected":""}>Tous (couverture)</option>${EMP.filter(e=>!e.admin).map(e=>`<option value="${e.id}"${!all&&e.id===id?" selected":""}>${e.name}</option>`).join("")}</select></div>`;
+  h+=`<div class="sub" style="margin:0 0 8px">${all?full+" jours sur 28 entièrement pourvus":mine.length+" quarts · "+hrs+" h"}</div>`;
+  h+='<div class="wkscroll"><div class="cy">'+["dim.","lun.","mar.","mer.","jeu.","ven.","sam."].map(t=>`<div class="cdh">${t}</div>`).join("")+cells+"</div></div>";
+  return h;
+}
 function expAt(date,t){
   return S.shifts.some(x=>{
     if(x.assigned===null||emp(x.assigned).nw)return false;
@@ -130,8 +171,8 @@ function buddyOK(s){
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify({shifts:S.shifts,swaps:S.swaps,offs:S.offs,nid:S.nid,me:S.me}))}catch(e){}}
 function seed(){
-  const m=monday(0),ids=EMP.filter(e=>!e.admin).map(e=>e.id);let id=1;
-  for(let d=0;d<14;d++){
+  const m=new Date(ANCHOR+"T12:00:00"),ids=EMP.filter(e=>!e.admin).map(e=>e.id);let id=1;
+  for(let d=0;d<28;d++){
     const dt=iso(new Date(m.getTime()+d*864e5));
     BASE.forEach((b,i)=>{
       if(d===2&&i===2)return;
@@ -139,8 +180,8 @@ function seed(){
       S.shifts.push({id:id++,date:dt,start:b[0],end:b[1],role:"",assigned:op?null:ids[(d*6+i)%ids.length],bids:op?[ids[(d+i+1)%ids.length]]:[]});
     });
   }
-  S.offs=[{id:id++,emp:3,type:"Congé",from:iso(new Date(m.getTime()+3*864e5)),to:iso(new Date(m.getTime()+4*864e5)),note:"",st:"approved"},
-          {id:id++,emp:2,type:"Indisponible",from:iso(new Date(m.getTime()+9*864e5)),to:iso(new Date(m.getTime()+9*864e5)),note:"Rendez-vous",st:"pending"}];
+  S.offs=[{id:id++,emp:3,type:"Congé",from:iso(new Date(m.getTime()+16*864e5)),to:iso(new Date(m.getTime()+17*864e5)),note:"",st:"approved"},
+          {id:id++,emp:2,type:"Indisponible",from:iso(new Date(m.getTime()+20*864e5)),to:iso(new Date(m.getTime()+20*864e5)),note:"Rendez-vous",st:"pending"}];
   S.nid=id+50;
 }
 function load(){try{const r=localStorage.getItem(KEY);if(r){Object.assign(S,JSON.parse(r));return}}catch(e){}seed()}
@@ -198,7 +239,7 @@ function reqHTML(){
 }
 function render(){
   const a=admin();
-  document.querySelector(".wrap").classList.toggle("wide",S.tab==="sched"&&S.view==="week");
+  document.querySelector(".wrap").classList.toggle("wide",S.tab==="sched"&&(S.view==="week"||S.view==="cycle"));
   const pend=a?S.offs.filter(o=>o.st==="pending").length+S.swaps.filter(x=>x.st==="admin").length:S.swaps.filter(x=>x.to===S.me&&x.st==="peer").length;
   document.querySelectorAll(".tab").forEach(t=>{
     t.className="tab"+(t.dataset.t===S.tab?" on":"");
@@ -207,10 +248,11 @@ function render(){
   });
   let h=a&&S.adding&&S.tab!=="req"?formHTML():"";
   if(S.tab==="req")h+=reqHTML();
+  else if(S.tab==="sched"&&S.view==="cycle")h+=viewBtns()+cycleHTML();
   else if(S.tab==="sched"){
     const m=monday(S.wk),e=new Date(m);e.setDate(m.getDate()+6),opt={month:"short",day:"numeric"};
     h+=`<div class="week"><button class="btn s" data-a="prev">‹</button><b>${m.toLocaleDateString("fr-CA",opt)} – ${e.toLocaleDateString("fr-CA",opt)}</b><button class="btn s" data-a="next">›</button></div>`;
-    h+=`<div class="acts" style="margin:0 0 8px"><button class="btn s${S.view==="list"?" p":""}" data-a="vlist">Liste</button><button class="btn s${S.view==="week"?" p":""}" data-a="vweek">Semaine</button></div>`;
+    h+=viewBtns();
     h+='<div class="acts" style="margin:0 0 4px">'+(a?'<button class="btn s p" data-a="add">+ Nouveau quart</button><button class="btn s" data-a="fill">Ajouter les quarts de base manquants</button>':`<button class="btn s${S.mine?" p":""}" data-a="mine">Mes quarts seulement</button>`)+"</div>";
     const today=iso(new Date());
     if(S.view==="week")h+=weekHTML(m,a,today);
@@ -234,7 +276,7 @@ $("app").addEventListener("click",ev=>{
   const a=b.dataset.a,id=+b.dataset.id,s=S.shifts.find(x=>x.id===id),x=S.swaps.find(y=>y.id===id),o=S.offs.find(y=>y.id===id);
   if(a==="prev")S.wk--;else if(a==="next")S.wk++;
   else if(a==="mine")S.mine=!S.mine;
-  else if(a==="vlist")S.view="list";else if(a==="vweek")S.view="week";
+  else if(a==="vlist")S.view="list";else if(a==="vweek")S.view="week";else if(a==="vcycle")S.view="cycle";else if(a==="cprev")S.cyo--;else if(a==="cnext")S.cyo++;
   else if(a==="add")S.adding=true;
   else if(a==="cancel")S.adding=false;
   else if(a==="bid"){const i=s.bids.indexOf(S.me);i>-1?s.bids.splice(i,1):s.bids.push(S.me)}
@@ -264,6 +306,7 @@ $("app").addEventListener("click",ev=>{
 });
 document.addEventListener("click",ev=>{const t=ev.target.closest(".tab");if(t){S.tab=t.dataset.t;S.adding=false;render()}});
 document.addEventListener("change",ev=>{
+  if(ev.target.id==="cy-emp"){S.cyEmp=ev.target.value;render()}
   if(ev.target.id==="f-date"){const w=$("f-who"),v=w.value;w.innerHTML=whoOpts(ev.target.value);w.value=v}
   if(ev.target.id==="f-base"&&ev.target.value!==""){const b=BASE[+ev.target.value];$("f-start").value=b[0];$("f-end").value=b[1]}
 });
