@@ -48,23 +48,27 @@ header select{width:auto}
 .form label{font-size:13px;color:var(--muted);display:grid;gap:3px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .note{font-size:13px;color:var(--muted);margin-top:18px;text-align:center}
+.police{position:relative;z-index:60;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:99px;padding:6px 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:4px}
+#pl{position:fixed;inset:0;display:none;pointer-events:none;z-index:50;opacity:.65}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header><h1>Répartition Mirabel</h1><select id="who" aria-label="Affiché en tant que"></select></header>
+  <button class="police" id="police">Mode Police</button>
   <div class="tabs">
     <button class="tab" data-t="sched">Horaire</button>
     <button class="tab" data-t="open">Disponibles</button>
     <button class="tab" data-t="req">Demandes</button>
   </div>
   <div id="app"></div>
+  <div id="pl"></div>
   <p class="note">Prototype avec données fictives. Utilisez le menu en haut pour passer de la vue administrateur à la vue employé.</p>
 </div>
 <script>
-const EMP=[{id:1,name:"Sam (Admin)",admin:1},{id:2,name:"Maya"},{id:3,name:"Leo"},{id:4,name:"Aisha"},{id:5,name:"Noah"},{id:6,name:"Zoe",nw:1},{id:7,name:"Inès"},{id:8,name:"Omar"}];
+const EMP=[{"id":1,"name":"Francis (Admin)","admin":1},{"id":2,"name":"Stéphanie"},{"id":3,"name":"Nathalie"},{"id":4,"name":"Maria"},{"id":5,"name":"Nancy"},{"id":6,"name":"Audrey-Ann"},{"id":7,"name":"Cassandra"},{"id":8,"name":"Noémie"},{"id":9,"name":"Karell"},{"id":10,"name":"Claudia"},{"id":11,"name":"Carolane"},{"id":12,"name":"Amélie"},{"id":13,"name":"Tatiana"},{"id":14,"name":"Abby"},{"id":15,"name":"Sarah-Maude"},{"id":16,"name":"Audrey"},{"id":17,"name":"Alexandre"},{"id":18,"name":"Alexandrine"},{"id":19,"name":"Zachary"},{"id":20,"name":"Michael"},{"id":21,"name":"Félix"},{"id":22,"name":"Leffie"},{"id":23,"name":"Chloé"},{"id":24,"name":"Kim","nw":1}];
 const BASE=[["07:00","19:00"],["07:30","19:30"],["08:00","16:00"],["16:00","00:00"],["19:00","07:00"],["19:30","07:30"]];
-const KEY="sched-proto-v4";
+const KEY="sched-proto-v5";
 const S={me:2,tab:"sched",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
 const $=id=>document.getElementById(id);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -97,13 +101,13 @@ function buddyOK(s){
 }
 function save(){try{localStorage.setItem(KEY,JSON.stringify({shifts:S.shifts,swaps:S.swaps,offs:S.offs,nid:S.nid,me:S.me}))}catch(e){}}
 function seed(){
-  const m=monday(0),ids=[2,3,4,5,6,7,8];let id=1;
+  const m=monday(0),ids=EMP.filter(e=>!e.admin).map(e=>e.id);let id=1;
   for(let d=0;d<14;d++){
     const dt=iso(new Date(m.getTime()+d*864e5));
     BASE.forEach((b,i)=>{
       if(d===2&&i===2)return;
       const op=(d+i)%5===0;
-      S.shifts.push({id:id++,date:dt,start:b[0],end:b[1],role:"",assigned:op?null:ids[(d*3+i)%7],bids:op?[ids[(d+i+1)%7]]:[]});
+      S.shifts.push({id:id++,date:dt,start:b[0],end:b[1],role:"",assigned:op?null:ids[(d*6+i)%ids.length],bids:op?[ids[(d+i+1)%ids.length]]:[]});
     });
   }
   S.offs=[{id:id++,emp:3,type:"Congé",from:iso(new Date(m.getTime()+3*864e5)),to:iso(new Date(m.getTime()+4*864e5)),note:"",st:"approved"},
@@ -234,6 +238,18 @@ document.addEventListener("change",ev=>{
 const sel=$("who");
 sel.innerHTML=EMP.map(e=>`<option value="${e.id}">${e.name}</option>`).join("");
 sel.onchange=()=>{S.me=+sel.value;S.adding=false;S.swapFor=0;S.mine=false;save();render()};
+let pol=false,plT=null;
+function police(on){
+  const o=$("pl"),b=$("police");pol=on;clearInterval(plT);
+  if(on){
+    o.style.display="block";b.textContent="Arrêter le mode police";
+    if(window.matchMedia("(prefers-reduced-motion: reduce)").matches){o.style.background="linear-gradient(90deg,#1d4ed8 50%,#dc2626 50%)";return}
+    const seq=["#1d4ed8","transparent","#1d4ed8","transparent","#dc2626","transparent","#dc2626","transparent"];let i=0;
+    const step=()=>{o.style.background=seq[i++%8]};step();plT=setInterval(step,170);
+  }else{o.style.display="none";b.textContent="Mode Police"}
+}
+$("police").onclick=()=>police(!pol);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pol)police(false)});
 load();sel.value=S.me;render();
 </script>
 </body>
