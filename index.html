@@ -13,7 +13,7 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-.wrap{max-width:560px;margin:0 auto;padding:12px 14px 40px}
+.wrap{max-width:1280px;margin:0 auto;padding:12px 14px 40px}
 header{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
 h1{font-size:19px;margin:0}
 h3{font-size:14px;margin:18px 0 8px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
@@ -65,6 +65,7 @@ header select{width:auto}
 .wc{display:flex;flex-direction:column;gap:6px;min-width:0}
 .wc:empty{border:1px dashed var(--line);border-radius:12px;min-height:52px;opacity:.6}
 .wc .shift{margin:0;flex:1}
+.wk .wc{align-self:stretch}
 .wk .row{flex-direction:column;align-items:flex-start;gap:6px}
 .cy{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;min-width:340px}
 .cdh{font-size:12px;font-weight:700;text-transform:uppercase;color:var(--muted);text-align:center}
@@ -110,6 +111,15 @@ header select{width:auto}
 .logo{width:44px;height:44px;flex:none;background:#fff;border-radius:10px;padding:2px;box-shadow:0 1px 4px rgba(0,0,0,.18)}
 .bid.rec{background:color-mix(in srgb,var(--ok) 14%,transparent);border-radius:8px;padding:3px 6px}
 .bids .acts select{font-size:14px}
+.gap{font-size:12px;font-weight:700;color:var(--danger);background:color-mix(in srgb,var(--danger) 12%,transparent);border-radius:6px;padding:2px 6px;margin-top:3px;line-height:1.25}
+.gok{font-size:12px;color:var(--ok);margin-top:3px}
+.wc.gp{align-self:start}
+.wc.gp .gap{margin:0}
+#app.rq{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:10px}
+#app.rq>h3,#app.rq>.empty,#app.rq>.sub,#app.rq>.warn{flex:0 0 100%;text-align:center}
+#app.rq>h3{margin:12px 0 0}
+#app.rq>.form{flex:0 0 100%;max-width:560px}
+#app.rq .shift{flex:0 1 340px;min-width:240px;margin:0}
 </style>
 </head>
 <body>
@@ -131,8 +141,8 @@ header select{width:auto}
 <script>
 const EMP=[{"id":1,"name":"Francis (Admin)","admin":1},{"id":2,"name":"Stéphanie"},{"id":3,"name":"Nathalie"},{"id":4,"name":"Maria"},{"id":5,"name":"Nancy"},{"id":6,"name":"Audrey-Ann"},{"id":7,"name":"Cassandra"},{"id":8,"name":"Noémie"},{"id":9,"name":"Karell"},{"id":10,"name":"Claudia"},{"id":11,"name":"Carolane"},{"id":12,"name":"Amélie"},{"id":13,"name":"Tatiana"},{"id":14,"name":"Abby"},{"id":15,"name":"Sarah-Maude"},{"id":16,"name":"Audrey"},{"id":17,"name":"Alexandre"},{"id":18,"name":"Alexandrine"},{"id":19,"name":"Zachary"},{"id":20,"name":"Michael"},{"id":21,"name":"Félix"},{"id":22,"name":"Leffie"},{"id":23,"name":"Chloé"},{"id":24,"name":"Kim","nw":1}];
 const BASE=[["07:00","19:00"],["07:30","19:30"],["08:00","16:00"],["16:00","00:00"],["19:00","07:00"],["19:30","07:30"]];
-const KEY="sched-proto-v8";
-const S={me:2,view:innerWidth>=900?"week":"list",tab:"sched",cyo:0,cyEmp:0,ov:innerWidth>=900?"week":"list",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
+const KEY="sched-proto-v10";
+const S={me:2,view:"week",tab:"sched",cyo:0,cyEmp:0,swapMode:"gift",swapTo:0,swapS2:0,ov:"week",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
 const $=id=>document.getElementById(id);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const monday=o=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-d.getDay()+o*7);return d};
@@ -151,17 +161,18 @@ const whoOpts=date=>'<option value="">Laisser ouvert aux candidatures</option>'+
 function weekHTML(m,a,today,oo){
   const keys=[0,1,2,3,4,5,6].map(i=>iso(new Date(m.getTime()+i*864e5)));
   const vis=S.shifts.filter(x=>keys.includes(x.date)&&(oo?x.assigned===null:(!S.mine||a||x.assigned===S.me)));
-  const kk=x=>x.start+"|"+x.end,base=BASE.map(b=>b.join("|"));
-  const extra=[...new Set(vis.map(kk))].filter(k=>!base.includes(k)).sort();
-  const rows=base.concat(extra).filter(r=>vis.some(x=>kk(x)===r));
-  let h='<div class="wkscroll"><div class="wk">';
+  const bs=BASE.map(b=>({k:b.join("|"),a:T(b[0])}));
+  const bucket=x=>{const e=bs.find(b=>b.k===x.start+"|"+x.end);if(e)return e.k;const t=T(x.start);let r=bs[0];bs.forEach(b=>{if(b.a<=t)r=b});return r.k};
+  const rows=bs.map(b=>b.k).filter(r=>vis.some(x=>bucket(x)===r));
+  let h=(a?'<div class="sub" style="margin:0 0 6px">Effectif minimum : 2 personnes de 00:00 à 08:00, 3 personnes de 08:00 à 24:00. Les congés approuvés ne sont pas comptés.</div>':"")+'<div class="wkscroll"><div class="wk">';
   keys.forEach(k=>{const n=BASE.filter(b=>S.shifts.some(x=>x.date===k&&x.start===b[0]&&x.end===b[1]&&x.assigned!==null)).length;
     h+=`<div class="wh ${k===today?"today":""}"><span>${new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{weekday:"short",day:"numeric"})}</span>${oo?`<span class="cov" style="color:var(--open)">${vis.filter(x=>x.date===k).length||""}</span>`:`<span class="cov ${n===6?"full":""}">${n}/6</span>`}</div>`});
-  rows.forEach(r=>keys.forEach(k=>{h+=`<div class="wc">${vis.filter(x=>x.date===k&&kk(x)===r).map(x=>shiftHTML(x,false)).join("")}</div>`}));
+  if(a)keys.forEach(k=>{h+=`<div class="wc gp">${gapHTML(k,1)}</div>`});
+  rows.forEach(r=>keys.forEach(k=>{h+=`<div class="wc">${vis.filter(x=>x.date===k&&bucket(x)===r).sort((p,q)=>(p.start+p.end)<(q.start+q.end)?-1:1).map(x=>shiftHTML(x,false)).join("")}</div>`}));
   return h+"</div></div>";
 }
 const ANCHOR="2026-11-22";
-const viewBtns=oo=>`<div class="acts" style="margin:0 0 8px">${[["list","Liste"],["week","Semaine"],["cycle","Cycle"]].concat(oo?[]:[["hours","Heures"]]).map(([v,t])=>`<button class="btn s${(oo?S.ov:S.view)===v?" p":""}" data-a="${oo?"vo":"v"}${v}">${t}</button>`).join("")}</div>`;
+const viewBtns=oo=>`<div class="acts" style="margin:0 0 8px">${[["week","Semaine"],["cycle","Cycle"]].concat(oo?[]:[["hours","Heures"]]).map(([v,t])=>`<button class="btn s${(oo?S.ov:S.view)===v?" p":""}" data-a="${oo?"vo":"v"}${v}">${t}</button>`).join("")}</div>`;
 function cycleStart(){
   const diff=Math.round((new Date(iso(new Date())+"T12:00:00")-new Date(ANCHOR+"T12:00:00"))/864e5);
   return dd(ANCHOR,(Math.floor(diff/28)+S.cyo)*28);
@@ -176,7 +187,7 @@ function cycleHTML(){
     const k=dd(st,i),d=new Date(k+"T12:00:00"),n=BASE.filter(b=>S.shifts.some(x=>x.date===k&&x.start===b[0]&&x.end===b[1]&&x.assigned!==null)).length;
     if(n===6)full++;
     let c="";
-    if(all)c=`<div class="cp cv ${n===6?"full":""}">${n}/6</div>`;
+    if(all)c=`<div class="cp cv ${n===6?"full":""}">${n}/6</div>`+(admin()?gapHTML(k,0):"");
     else{
       S.shifts.filter(x=>x.date===k&&x.assigned===id).sort((x,y)=>x.start<y.start?-1:1).forEach(x=>{c+=`<div class="cp"><span>${x.start}</span><span>${x.end}</span></div>`});
       S.shifts.filter(x=>x.date===k&&x.assigned===null&&x.bids.includes(id)).forEach(x=>{c+=`<div class="cp bd"><span>${x.start}</span><span>${x.end}</span></div>`});
@@ -253,15 +264,15 @@ function openCycleHTML(){
     });
     BASE.forEach((b,bi)=>{if(!day.some(x=>x.start===b[0]&&x.end===b[1]))it.push({k:b[0]+b[1],h:`<div class="cl miss"><span>${b[0]}</span> manquant${a?` <button class="btn s" data-a="mk" data-d="${k}" data-b="${bi}">+</button>`:""}</div>`})});
     it.sort((x,y)=>x.k<y.k?-1:1);
-    cells+=`<div class="cc ${k===today?"today":""}"><div class="cn">${d.getDate()}${i===0||d.getDate()===1?" "+d.toLocaleDateString("fr-CA",{month:"short"}):""}</div>${it.map(z=>z.h).join("")}</div>`;
+    cells+=`<div class="cc ${k===today?"today":""}"><div class="cn">${d.getDate()}${i===0||d.getDate()===1?" "+d.toLocaleDateString("fr-CA",{month:"short"}):""}</div>${a?gapHTML(k,0):""}${it.map(z=>z.h).join("")}</div>`;
   }
   return `<div class="week"><button class="btn s" data-a="cprev">‹</button><b>Cycle · ${fd(st)} – ${fd(en)}</b><button class="btn s" data-a="cnext">›</button></div><div class="sub" style="margin:0 0 8px">${nOpen} quart${nOpen>1?"s":""} à pourvoir${nBad?` · <span style="color:var(--danger);font-weight:700">${nBad} conflit${nBad>1?"s":""} de repos</span>`:""} · ⚠ = moins de ${REST_H} h de repos entre deux quarts</div><div class="wkscroll"><div class="cy cyw">${["dim.","lun.","mar.","mer.","jeu.","ven.","sam."].map(t=>`<div class="cdh">${t}</div>`).join("")}${cells}</div></div>`;
 }
 let undoT=null;
 function doDel(id){
   const at=S.shifts.findIndex(x=>x.id===id);if(at<0)return;
-  S.undo={s:S.shifts[at],at,sw:S.swaps.filter(y=>y.shift===id)};
-  S.shifts.splice(at,1);S.swaps=S.swaps.filter(y=>y.shift!==id);
+  S.undo={s:S.shifts[at],at,sw:S.swaps.filter(y=>y.shift===id||y.shift2===id)};
+  S.shifts.splice(at,1);S.swaps=S.swaps.filter(y=>y.shift!==id&&y.shift2!==id);
   clearTimeout(undoT);undoT=setTimeout(()=>{S.undo=null;renderOv()},15000);
 }
 function renderOv(){
@@ -269,7 +280,50 @@ function renderOv(){
   const s=S.confirmDel&&S.shifts.find(x=>x.id===S.confirmDel);
   if(admin()&&s){const n=s.bids.length;h+=`<div class="mo"><div class="mb"><b>Supprimer ce quart ?</b><p>${fmtDay(s.date)} · ${s.start} – ${s.end}<br>${n} personne${n>1?"s ont posé leur":" a posé sa"} candidature : ${s.bids.map(b=>esc(nm(b))).join(", ")}.</p><div class="acts"><button class="btn" data-a="delno">Garder le quart</button><button class="btn p" style="background:var(--danger);border-color:var(--danger);color:#fff" data-a="delyes" data-id="${s.id}">Supprimer</button></div></div></div>`}
   if(admin()&&S.undo)h+='<div class="toast"><span>Quart supprimé</span><button class="btn s" data-a="undo">Annuler la suppression</button></div>';
+  const e2=S.editId&&S.shifts.find(x=>x.id===S.editId);
+  if(admin()&&e2)h+=`<div class="mo"><div class="mb"><b>Modifier le quart</b><div class="form" style="border:0;padding:8px 0 0;margin:0"><label>Date<input type="date" id="e-date" value="${e2.date}"></label><div class="two"><label>Début<input type="time" id="e-start" value="${e2.start}"></label><label>Fin<input type="time" id="e-end" value="${e2.end}"></label></div><label>Note (facultatif)<input id="e-note" value="${esc(e2.role||"")}"></label><div class="row"><button class="btn" data-a="editno">Annuler</button><button class="btn p" data-a="editok" data-id="${e2.id}">Enregistrer</button></div></div><p style="margin:10px 0 0;font-size:13px">${e2.assigned===null?"Quart ouvert":esc(nm(e2.assigned))} · l’assignation et les candidatures sont conservées.</p></div></div>`;
   $("ov").innerHTML=h;
+}
+const REQ=t=>t<480?2:3;
+const fh=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+function gaps(date){
+  const prev=dd(date,-1),out=[];let cur=null;
+  const act=S.shifts.filter(x=>x.assigned!==null&&!away(x.assigned,x.date)&&(x.date===date||x.date===prev));
+  for(let t=0;t<1440;t+=30){
+    let n=0;
+    act.forEach(x=>{const[a,b]=rng(x),o=x.date===date?0:1440;if(t+o>=a&&t+o<b)n++});
+    const miss=Math.max(0,REQ(t)-n);
+    if(!miss){cur=null;continue}
+    if(cur&&cur.miss===miss&&cur.b===t)cur.b=t+30;else{cur={a:t,b:t+30,miss};out.push(cur)}
+  }
+  return out;
+}
+function gapHTML(date,full){
+  const g=gaps(date);
+  return g.length?g.map(x=>`<div class="gap">⚠ ${fh(x.a)}–${fh(x.b)} · ${x.miss} manquant${x.miss>1?"s":""}</div>`).join(""):(full?'<div class="gok">✓ Effectif complet</div>':"");
+}
+const sd=id=>{const s=S.shifts.find(y=>y.id===id);return s?`${fmtDay(s.date)} ${s.start}–${s.end}`:"(quart supprimé)"};
+const swapLine=x=>x.shift2?`${esc(nm(x.from))} : ${sd(x.shift)}<br>${esc(nm(x.to))} : ${sd(x.shift2)}`:`${esc(nm(x.from))} donne ${sd(x.shift)} à ${esc(nm(x.to))}`;
+function tradable(id){
+  const td=iso(new Date());
+  return S.shifts.filter(x=>x.assigned===id&&x.date>=td&&!S.swaps.some(y=>(y.st==="peer"||y.st==="admin")&&(y.shift===x.id||y.shift2===x.id))).sort((a,b)=>(a.date+a.start)<(b.date+b.start)?-1:1);
+}
+function swapForm(s){
+  const cw=EMP.filter(e=>!e.admin&&e.id!==S.me);
+  if(!cw.some(e=>e.id===S.swapTo))S.swapTo=cw[0].id;
+  const tr=S.swapMode==="trade",lst=tr?tradable(S.swapTo):[];
+  if(tr&&!lst.some(x=>x.id===S.swapS2))S.swapS2=lst.length?lst[0].id:0;
+  return `<div class="acts" style="flex-direction:column;align-items:stretch"><select id="sw-mode"><option value="gift"${tr?"":" selected"}>Donner mon quart</option><option value="trade"${tr?" selected":""}>Échanger contre un quart</option></select><select id="sw-to">${cw.map(e=>`<option value="${e.id}"${e.id===S.swapTo?" selected":""}>${e.name}</option>`).join("")}</select>${tr?`<select id="sw-s2">${lst.length?lst.map(x=>`<option value="${x.id}"${x.id===S.swapS2?" selected":""}>${fmtDay(x.date)} ${x.start}–${x.end}</option>`).join(""):'<option value="">Aucun quart à venir</option>'}</select>`:""}<div class="acts"><button class="btn s p" data-a="swapsend" data-id="${s.id}"${tr&&!lst.length?" disabled":""}>Envoyer</button><button class="btn s" data-a="swapcancel">Annuler</button></div></div>`;
+}
+function swapWarn(x){
+  const a=S.shifts.find(y=>y.id===x.shift),b=x.shift2&&S.shifts.find(y=>y.id===x.shift2);
+  if(!a)return [];
+  const fa=a.assigned,fb=b?b.assigned:null,w=[];
+  a.assigned=x.to;if(b)b.assigned=x.from;
+  const chk=(id,t)=>{const r=restInfo(id,t),l=leave(id,t.date);if(r)w.push(nm(id)+" : "+restTxt(r));if(l)w.push(nm(id)+" : "+l.toLowerCase()+" le "+fmtDay(t.date));if(cycleHours(id,t.date)>MAXH)w.push(nm(id)+" : dépasserait "+MAXH+" h")};
+  chk(x.to,a);if(b)chk(x.from,b);
+  a.assigned=fa;if(b)b.assigned=fb;
+  return w;
 }
 function expAt(date,t){
   return S.shifts.some(x=>{
@@ -298,31 +352,32 @@ function seed(){
       const f=i===0&&d%2===0?2:i===1&&d%2===1&&d<26?3:0;
       if(f){a=f;bd=[]}else if(a===2||a===3){a=null;bd=[ids[(d+i+5)%ids.length]]}
       if((d===10&&i===5)||(d===11&&i===2)){a=4;bd=[]}
-      S.shifts.push({id:id++,date:dt,start:b[0],end:b[1],role:"",assigned:a,bids:bd});
+      S.shifts.push({id:id++,date:dt,start:b[0],end:d===16&&i===0?"17:00":d===18&&i===4?"05:00":b[1],role:"",assigned:a,bids:bd});
     });
   }
   S.offs=[{id:id++,emp:3,type:"Congé",from:iso(new Date(m.getTime()+16*864e5)),to:iso(new Date(m.getTime()+17*864e5)),note:"",st:"approved"},
           {id:id++,emp:2,type:"Indisponible",from:iso(new Date(m.getTime()+20*864e5)),to:iso(new Date(m.getTime()+20*864e5)),note:"Rendez-vous",st:"pending"}];
+  {const dO=d=>iso(new Date(m.getTime()+d*864e5)),A=S.shifts.find(x=>x.assigned===2&&x.date===dO(20)),B=S.shifts.find(x=>x.assigned===3&&x.date===dO(21));S.swaps=A&&B?[{id:id++,shift:A.id,shift2:B.id,from:2,to:3,st:"admin"}]:[]}
   S.nid=id+50;
 }
 function load(){try{const r=localStorage.getItem(KEY);if(r){Object.assign(S,JSON.parse(r));return}}catch(e){}seed()}
 
 function shiftHTML(s,sd){
-  const a=admin(),open=s.assigned===null,sw=S.swaps.find(x=>x.shift===s.id&&(x.st==="peer"||x.st==="admin"));
+  const a=admin(),open=s.assigned===null,sw=S.swaps.find(x=>(x.shift===s.id||x.shift2===s.id)&&(x.st==="peer"||x.st==="admin"));
   let h=`<div class="shift ${T(s.start)>=720?"moon":"sun"}"><div class="row"><div><div class="time">${T(s.start)>=720?"🌙":"☀️"} ${sd?fmtDay(s.date)+" · ":""}${s.start} – ${s.end}</div><div class="sub">${open?"Non assigné":esc(nm(s.assigned))+(emp(s.assigned).nw?" (nouveau)":"")}${s.role?" · "+esc(s.role):""}</div></div>`;
   h+=open?`<span class="tag open">Ouvert${s.bids.length?" · "+s.bids.length+" candidature"+(s.bids.length>1?"s":""):""}</span>`:`<span class="tag ok">${s.assigned===S.me?"Vous":"Assigné"}</span>`;
   h+="</div>";
   if(!buddyOK(s))h+='<div class="warn">⚠ Nouvel employé : aucun collègue expérimenté pendant tout le quart</div>';
   if(!open&&away(s.assigned,s.date))h+='<div class="warn">⚠ La personne assignée est en congé approuvé</div>';
   if(!open){const r=restInfo(s.assigned,s);if(r)h+=`<div class="warn">⚠ ${esc(restTxt(r))}</div>`}
-  if(sw)h+=`<div class="sub">Échange en attente : ${nm(sw.from)} → ${nm(sw.to)}</div>`;
+  if(sw)h+=`<div class="sub">${sw.shift2?"Échange":"Don"} en attente : ${nm(sw.from)} ${sw.shift2?"⇄":"→"} ${nm(sw.to)}</div>`;
   if(open&&!a){const b=s.bids.includes(S.me);h+=`<div class="acts"><button class="btn s ${b?"":"p"}" data-a="bid" data-id="${s.id}">${b?"Retirer ma candidature":"Poser ma candidature"}</button></div>`}
   if(!open&&!a&&s.assigned===S.me&&!sw){
-    if(S.swapFor===s.id)h+=`<div class="acts"><select id="sw-to" style="width:auto">${EMP.filter(e=>!e.admin&&e.id!==S.me).map(e=>`<option value="${e.id}">${e.name}</option>`).join("")}</select><button class="btn s p" data-a="swapsend" data-id="${s.id}">Envoyer</button><button class="btn s" data-a="swapcancel">Annuler</button></div>`;
-    else h+=`<div class="acts"><button class="btn s" data-a="swapopen" data-id="${s.id}">Proposer un échange</button></div>`;
+    if(S.swapFor===s.id)h+=swapForm(s);
+    else h+=`<div class="acts"><button class="btn s" data-a="swapopen" data-id="${s.id}">Échanger / donner</button></div>`;
   }
   if(open&&a)h+=`<div class="acts">${assignSel(s)}</div>`;
-  if(a)h+=`<div class="acts">${open?"":`<button class="btn s" data-a="unassign" data-id="${s.id}">Désassigner</button>`}<button class="btn s d" data-a="del" data-id="${s.id}">Supprimer</button></div>`;
+  if(a)h+=`<div class="acts">${open?"":`<button class="btn s" data-a="unassign" data-id="${s.id}">Désassigner</button>`}<button class="btn s" data-a="edit" data-id="${s.id}">Modifier</button><button class="btn s d" data-a="del" data-id="${s.id}">Supprimer</button></div>`;
   return h+"</div>";
 }
 function formHTML(){
@@ -338,7 +393,7 @@ function reqHTML(){
   const stl={pending:"en attente",approved:"approuvé",denied:"refusé",peer:"attente du collègue",admin:"attente de l’admin",done:"approuvé",declined:"décliné"};
   const cls=s=>s==="approved"||s==="done"?"ok":(s==="pending"||s==="peer"||s==="admin")?"open":"no";
   const offRow=(o,act)=>`<div class="shift"><div class="row"><div><div class="time">${esc(nm(o.emp))} · ${o.type}</div><div class="sub">${o.from===o.to?fmtDay(o.from):fmtDay(o.from)+" → "+fmtDay(o.to)}${o.note?" · "+esc(o.note):""}</div></div><span class="tag ${cls(o.st)}">${stl[o.st]}</span></div>${act||""}</div>`;
-  const swRow=(x,act)=>`<div class="shift"><div class="row"><div><div class="time">Échange : ${swapDesc(x)}</div><div class="sub">${nm(x.from)} → ${nm(x.to)}</div></div><span class="tag ${cls(x.st)}">${stl[x.st]}</span></div>${act||""}</div>`;
+  const swRow=(x,act)=>{const w=a&&x.st==="admin"?swapWarn(x):null;return `<div class="shift"><div class="row"><div><div class="time">${x.shift2?"Échange de quarts":"Don de quart"}</div><div class="sub">${swapLine(x)}</div></div><span class="tag ${cls(x.st)}">${stl[x.st]}</span></div>${w?(w.length?w.map(t=>`<div class="warn">⚠ ${esc(t)}</div>`).join(""):'<div class="gok">✓ Aucun conflit (repos, heures, congé)</div>'):""}${act||""}</div>`};
   const btns=(y,n)=>`<div class="acts"><button class="btn s p" data-a="${y}ok" data-id="${n}">${y==="swap"&&!a?"Accepter":"Approuver"}</button><button class="btn s d" data-a="${y}no" data-id="${n}">${y==="swap"&&!a?"Refuser":"Refuser"}</button></div>`;
   if(a){
     const po=S.offs.filter(o=>o.st==="pending"),ps=S.swaps.filter(x=>x.st==="admin");
@@ -370,9 +425,9 @@ function render(){
   else if(S.tab==="sched"&&S.view==="hours")h+=viewBtns()+hoursHTML();
   else if((S.tab==="sched"||OPEN)&&sv==="cycle")h+=viewBtns(OPEN)+(OPEN?openCycleHTML():cycleHTML());
   else if(S.tab==="sched"||OPEN){
+    h+=viewBtns(OPEN);
     const m=monday(S.wk),e=new Date(m);e.setDate(m.getDate()+6),opt={month:"short",day:"numeric"};
     h+=`<div class="week"><button class="btn s" data-a="prev">‹</button><b>${m.toLocaleDateString("fr-CA",opt)} – ${e.toLocaleDateString("fr-CA",opt)}</b><button class="btn s" data-a="next">›</button></div>`;
-    h+=viewBtns(OPEN);
     if(!OPEN||a)h+='<div class="acts" style="margin:0 0 4px">'+(a?'<button class="btn s p" data-a="add">+ Nouveau quart</button><button class="btn s" data-a="fill">Ajouter les quarts de base manquants</button>':`<button class="btn s${S.mine?" p":""}" data-a="mine">Mes quarts seulement</button>`)+"</div>";
     const today=iso(new Date());
     if(sv==="week")h+=weekHTML(m,a,today,OPEN);
@@ -389,7 +444,7 @@ function render(){
     const ol=S.shifts.filter(s=>s.assigned===null).sort((x,y)=>(x.date+x.start)<(y.date+y.start)?-1:1);
     h+=ol.length?'<div class="gw">'+ol.map(s=>shiftHTML(s,true)).join("")+"</div>":'<div class="empty">Aucun quart disponible pour le moment.</div>';
   }
-  $("app").innerHTML=h;renderOv();
+  $("app").innerHTML=h;$("app").className=S.tab==="req"?"rq":"";renderOv();
 }
 document.addEventListener("click",ev=>{
   const b=ev.target.closest("[data-a]");if(!b)return;
@@ -407,6 +462,9 @@ document.addEventListener("click",ev=>{
   else if(a==="del"){if(s.bids.length)S.confirmDel=id;else doDel(id)}
   else if(a==="delyes"){S.confirmDel=0;doDel(id)}
   else if(a==="delno")S.confirmDel=0;
+  else if(a==="edit")S.editId=id;
+  else if(a==="editno")S.editId=0;
+  else if(a==="editok"){const d=$("e-date").value,st=$("e-start").value,en=$("e-end").value;if(!s||!d||!st||!en||st===en)return;s.date=d;s.start=st;s.end=en;s.role=$("e-note").value.trim();S.editId=0}
   else if(a==="undo"&&S.undo){const u=S.undo;S.shifts.splice(Math.min(u.at,S.shifts.length),0,u.s);S.swaps=S.swaps.concat(u.sw);S.undo=null}
   else if(a==="create"){
     const date=$("f-date").value,w=$("f-who").value;if(!date||!$("f-start").value||!$("f-end").value)return;
@@ -416,10 +474,10 @@ document.addEventListener("click",ev=>{
     const m=monday(S.wk);
     for(let i=0;i<7;i++){const k=iso(new Date(m.getTime()+i*864e5));BASE.forEach(bs=>{if(!S.shifts.some(y=>y.date===k&&y.start===bs[0]&&y.end===bs[1]))S.shifts.push({id:S.nid++,date:k,start:bs[0],end:bs[1],role:"",assigned:null,bids:[]})})}
   }
-  else if(a==="swapopen")S.swapFor=id;
+  else if(a==="swapopen"){S.swapFor=id;S.swapMode="gift";S.swapTo=0;S.swapS2=0}
   else if(a==="swapcancel")S.swapFor=0;
-  else if(a==="swapsend"){S.swaps.push({id:S.nid++,shift:id,from:S.me,to:+$("sw-to").value,st:"peer"});S.swapFor=0}
-  else if(a==="swapok"){if(admin()){x.st="done";const y=S.shifts.find(z=>z.id===x.shift);if(y)y.assigned=x.to}else x.st="admin"}
+  else if(a==="swapsend"){const tr=S.swapMode==="trade";if(tr&&!S.swapS2)return;S.swaps.push({id:S.nid++,shift:id,shift2:tr?S.swapS2:0,from:S.me,to:S.swapTo,st:"peer"});S.swapFor=0}
+  else if(a==="swapok"){if(admin()){x.st="done";const y=S.shifts.find(z=>z.id===x.shift);if(y)y.assigned=x.to;const y2=x.shift2&&S.shifts.find(z=>z.id===x.shift2);if(y2)y2.assigned=x.from}else x.st="admin"}
   else if(a==="swapno")x.st=admin()?"denied":"declined";
   else if(a==="reqoff"){
     const f=$("o-from").value,t=$("o-to").value;if(!f||!t||t<f)return;
@@ -431,6 +489,9 @@ document.addEventListener("click",ev=>{
 });
 document.addEventListener("click",ev=>{const t=ev.target.closest(".tab");if(t){S.tab=t.dataset.t;S.adding=false;render()}});
 document.addEventListener("change",ev=>{
+  if(ev.target.id==="sw-mode"){S.swapMode=ev.target.value;render()}
+  if(ev.target.id==="sw-to"){S.swapTo=+ev.target.value;S.swapS2=0;render()}
+  if(ev.target.id==="sw-s2")S.swapS2=+ev.target.value;
   if(ev.target.id==="cy-emp"){S.cyEmp=ev.target.value;render()}
   if(ev.target.dataset.as&&ev.target.value){const x=S.shifts.find(y=>y.id===+ev.target.dataset.as);if(x){x.assigned=+ev.target.value;x.bids=[];save();render()}}
   if(ev.target.id==="f-date"){const w=$("f-who"),v=w.value;w.innerHTML=whoOpts(ev.target.value);w.value=v}
