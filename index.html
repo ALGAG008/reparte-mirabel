@@ -8,7 +8,7 @@
 <style>
 :root{--bg:#eaf3fa;--card:#fff;--text:#14233d;--muted:#5a6b86;--line:#cfe0ee;--accent:#1c3a72;--accent-t:#fff;--open:#b45309;--open-bg:#fef3c7;--ok:#047857;--ok-bg:#d1fae5;--danger:#b91c1c;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0b1630;--card:#132649;--text:#e6eef9;--muted:#9fb2cf;--line:#26416f;--accent:#2fb1e6;--accent-t:#0b1220;--open:#fbbf24;--open-bg:#3a2e0b;--ok:#34d399;--ok-bg:#0d3326;--danger:#f87171;color-scheme:dark}}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]):not([data-theme="girl"]){--bg:#0b1630;--card:#132649;--text:#e6eef9;--muted:#9fb2cf;--line:#26416f;--accent:#2fb1e6;--accent-t:#0b1220;--open:#fbbf24;--open-bg:#3a2e0b;--ok:#34d399;--ok-bg:#0d3326;--danger:#f87171;color-scheme:dark}}
 :root[data-theme="dark"]{--bg:#0b1630;--card:#132649;--text:#e6eef9;--muted:#9fb2cf;--line:#26416f;--accent:#2fb1e6;--accent-t:#0b1220;--open:#fbbf24;--open-bg:#3a2e0b;--ok:#34d399;--ok-bg:#0d3326;--danger:#f87171;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
@@ -120,6 +120,10 @@ header select{width:auto}
 #app.rq>h3{margin:12px 0 0}
 #app.rq>.form{flex:0 0 100%;max-width:560px}
 #app.rq .shift{flex:0 1 340px;min-width:240px;margin:0}
+:root[data-theme="girl"]{--bg:#fdeaf3;--card:#fffafd;--text:#4a1230;--muted:#9a5a78;--line:#f4c6dc;--accent:#d63384;--accent-t:#fff;--open:#b45309;--open-bg:#fef3c7;--ok:#047857;--ok-bg:#d1fae5;--danger:#b91c1c;color-scheme:light}
+:root[data-theme="girl"] body{background:linear-gradient(180deg,#ffd6e8,#fdeaf3 280px,#fdeaf3)}
+:root[data-theme="girl"] .logo{box-shadow:0 1px 6px rgba(214,51,132,.35)}
+#theme{display:inline-flex;align-items:center;justify-content:center;min-width:36px;height:32px;font-size:16px;line-height:1}
 </style>
 </head>
 <body>
@@ -560,10 +564,10 @@ let th="auto";try{th=localStorage.getItem("sched-theme")||"auto"}catch(e){}
 function applyTheme(){
   const r=document.documentElement;
   if(th==="auto")r.removeAttribute("data-theme");else r.dataset.theme=th;
-  $("theme").textContent={auto:"🌓",light:"☀️",dark:"🌙"}[th];
-  $("theme").title="Thème : "+{auto:"automatique",light:"clair",dark:"sombre"}[th];
+  $("theme").innerHTML={auto:"🌓",light:"☀️",dark:"🌙",girl:'<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff7ab8"/><stop offset="1" stop-color="#d63384"/></linearGradient></defs><circle cx="12" cy="9" r="5" fill="#ffd1e6" stroke="url(#gg)" stroke-width="3.4"/><path d="M12 14.6V22M8.2 18.6h7.6" stroke="url(#gg)" stroke-width="3.4" stroke-linecap="round" fill="none"/></svg>'}[th];
+  $("theme").title="Thème : "+{auto:"automatique",light:"clair",dark:"sombre",girl:"rose"}[th];
 }
-$("theme").onclick=()=>{th={auto:"light",light:"dark",dark:"auto"}[th];try{localStorage.setItem("sched-theme",th)}catch(e){}applyTheme()};
+$("theme").onclick=()=>{th={auto:"light",light:"dark",dark:"girl",girl:"auto"}[th];try{localStorage.setItem("sched-theme",th)}catch(e){}applyTheme()};
 applyTheme();
 load();sel.value=S.me;render();
 </script>
