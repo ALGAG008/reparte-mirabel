@@ -116,6 +116,7 @@ header select{width:auto}
 .wc.gp{align-self:start}
 .wc.gp .gap{margin:0}
 #app.rq{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:10px}
+#app.rq>.week{flex:0 0 100%;max-width:560px}
 #app.rq>h3,#app.rq>.empty,#app.rq>.sub,#app.rq>.warn{flex:0 0 100%;text-align:center}
 #app.rq>h3{margin:12px 0 0}
 #app.rq>.form{flex:0 0 100%;max-width:560px}
@@ -183,6 +184,7 @@ header select{width:auto}
     <button class="tab" data-t="sched">Horaire</button>
     <button class="tab" data-t="open">Disponibles</button>
     <button class="tab" data-t="req">Demandes</button>
+    <button class="tab" data-t="team" style="display:none">Équipe</button>
   </div>
   <div id="app"></div>
   <div id="ov"></div>
@@ -225,6 +227,7 @@ function weekHTML(m,a,today,oo){
   return h+"</div></div>";
 }
 const ANCHOR="2026-11-22";
+const cyc=d=>Math.floor(Math.round((new Date(d+"T12:00:00")-new Date(ANCHOR+"T12:00:00"))/864e5)/28);
 const viewBtns=oo=>`<div class="acts" style="margin:0 0 8px">${[["week","Semaine"],["cycle","Cycle"]].concat(oo?[]:[["hours","Heures"]]).map(([v,t])=>`<button class="btn s${(oo?S.ov:S.view)===v?" p":""}" data-a="${oo?"vo":"v"}${v}">${t}</button>`).join("")}</div>`;
 function cycleStart(){
   const diff=Math.round((new Date(iso(new Date())+"T12:00:00")-new Date(ANCHOR+"T12:00:00"))/864e5);
@@ -335,7 +338,9 @@ function renderOv(){
   if(admin()&&S.undo)h+='<div class="toast"><span>Quart supprimé</span><button class="btn s" data-a="undo">Annuler la suppression</button></div>';
   const e2=S.editId&&S.shifts.find(x=>x.id===S.editId);
   if(admin()&&e2)h+=`<div class="mo"><div class="mb"><b>Modifier le quart</b><div class="form" style="border:0;padding:8px 0 0;margin:0"><label>Date<input type="date" id="e-date" value="${e2.date}"></label><div class="two"><label>Début<input type="time" id="e-start" value="${e2.start}"></label><label>Fin<input type="time" id="e-end" value="${e2.end}"></label></div><label>Note (facultatif)<input id="e-note" value="${esc(e2.role||"")}"></label><div class="row"><button class="btn" data-a="editno">Annuler</button><button class="btn p" data-a="editok" data-id="${e2.id}">Enregistrer</button></div></div><p style="margin:10px 0 0;font-size:13px">${e2.assigned===null?"Quart ouvert":esc(nm(e2.assigned))} · l’assignation et les candidatures sont conservées.</p></div></div>`;
+  if(admin())h+=teamModal();
   $("ov").innerHTML=h;
+  if(admin()&&S.team)setTimeout(()=>{const i=$("t-code")||$("t-name");if(i&&i.focus)i.focus()},0);
 }
 const REQ=t=>t<480?2:3;
 const fh=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
@@ -357,16 +362,16 @@ function gapHTML(date,full){
 }
 const sd=id=>{const s=S.shifts.find(y=>y.id===id);return s?`${fmtDay(s.date)} ${s.start}–${s.end}`:"(quart supprimé)"};
 const swapLine=x=>x.shift2?`${esc(nm(x.from))} : ${sd(x.shift)}<br>${esc(nm(x.to))} : ${sd(x.shift2)}`:`${esc(nm(x.from))} donne ${sd(x.shift)} à ${esc(nm(x.to))}`;
-function tradable(id){
-  const td=iso(new Date());
-  return S.shifts.filter(x=>x.assigned===id&&x.date>=td&&!S.swaps.some(y=>(y.st==="peer"||y.st==="admin")&&(y.shift===x.id||y.shift2===x.id))).sort((a,b)=>(a.date+a.start)<(b.date+b.start)?-1:1);
+function tradable(id,sh){
+  return S.shifts.filter(x=>x.assigned===id&&x.id!==sh.id&&cyc(x.date)===cyc(sh.date)&&!S.swaps.some(y=>(y.st==="peer"||y.st==="admin")&&(y.shift===x.id||y.shift2===x.id))).sort((a,b)=>(a.date+a.start)<(b.date+b.start)?-1:1);
 }
+const cycTxt=d=>{const a=dd(ANCHOR,cyc(d)*28),f=k=>new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{month:"short",day:"numeric"});return f(a)+" – "+f(dd(a,27))};
 function swapForm(s){
   const cw=EMP.filter(e=>!e.admin&&e.id!==S.me);
   if(!cw.some(e=>e.id===S.swapTo))S.swapTo=cw[0].id;
-  const tr=S.swapMode==="trade",lst=tr?tradable(S.swapTo):[];
+  const tr=S.swapMode==="trade",lst=tr?tradable(S.swapTo,s):[];
   if(tr&&!lst.some(x=>x.id===S.swapS2))S.swapS2=lst.length?lst[0].id:0;
-  return `<div class="acts" style="flex-direction:column;align-items:stretch"><select id="sw-mode"><option value="gift"${tr?"":" selected"}>Donner mon quart</option><option value="trade"${tr?" selected":""}>Échanger contre un quart</option></select><select id="sw-to">${cw.map(e=>`<option value="${e.id}"${e.id===S.swapTo?" selected":""}>${e.name}</option>`).join("")}</select>${tr?`<select id="sw-s2">${lst.length?lst.map(x=>`<option value="${x.id}"${x.id===S.swapS2?" selected":""}>${fmtDay(x.date)} ${x.start}–${x.end}</option>`).join(""):'<option value="">Aucun quart à venir</option>'}</select>`:""}<div class="acts"><button class="btn s p" data-a="swapsend" data-id="${s.id}"${tr&&!lst.length?" disabled":""}>Envoyer</button><button class="btn s" data-a="swapcancel">Annuler</button></div></div>`;
+  return `<div class="acts" style="flex-direction:column;align-items:stretch">${tr?`<div class="sub">Seulement les quarts du même cycle (${cycTxt(s.date)}), passés ou à venir.</div>`:""}<select id="sw-mode"><option value="gift"${tr?"":" selected"}>Donner mon quart</option><option value="trade"${tr?" selected":""}>Échanger contre un quart</option></select><select id="sw-to">${cw.map(e=>`<option value="${e.id}"${e.id===S.swapTo?" selected":""}>${e.name}</option>`).join("")}</select>${tr?`<select id="sw-s2">${lst.length?lst.map(x=>`<option value="${x.id}"${x.id===S.swapS2?" selected":""}>${fmtDay(x.date)} ${x.start}–${x.end}</option>`).join(""):'<option value="">Aucun quart dans ce cycle</option>'}</select>`:""}<div class="acts"><button class="btn s p" data-a="swapsend" data-id="${s.id}"${tr&&!lst.length?" disabled":""}>Envoyer</button><button class="btn s" data-a="swapcancel">Annuler</button></div></div>`;
 }
 function swapWarn(x){
   const a=S.shifts.find(y=>y.id===x.shift),b=x.shift2&&S.shifts.find(y=>y.id===x.shift2);
@@ -374,9 +379,39 @@ function swapWarn(x){
   const fa=a.assigned,fb=b?b.assigned:null,w=[];
   a.assigned=x.to;if(b)b.assigned=x.from;
   const chk=(id,t)=>{const r=restInfo(id,t),l=leave(id,t.date);if(r)w.push(nm(id)+" : "+restTxt(r));if(l)w.push(nm(id)+" : "+l.toLowerCase()+" le "+fmtDay(t.date));if(cycleHours(id,t.date)>MAXH)w.push(nm(id)+" : dépasserait "+MAXH+" h")};
+  if(b&&cyc(a.date)!==cyc(b.date))w.push("Les deux quarts ne sont pas dans le même cycle");
   chk(x.to,a);if(b)chk(x.from,b);
   a.assigned=fa;if(b)b.assigned=fb;
   return w;
+}
+const ADMIN_CODE="3463";
+function buildWho(){const w=$("who");w.innerHTML=EMP.map(e=>`<option value="${e.id}">${e.name}</option>`).join("");w.value=S.me}
+function removeEmp(id){
+  S.shifts.forEach(x=>{if(x.assigned===id)x.assigned=null;x.bids=x.bids.filter(b=>b!==id)});
+  S.swaps=S.swaps.filter(y=>y.from!==id&&y.to!==id);
+  S.offs=S.offs.filter(o=>o.emp!==id);
+  const i=EMP.findIndex(e=>e.id===id);if(i>-1)EMP.splice(i,1);
+  if(S.me===id)S.me=1;
+  if(+S.cyEmp===id)S.cyEmp=0;
+  if(S.swapTo===id)S.swapTo=0;
+}
+function teamHTML(){
+  const list=EMP.filter(e=>!e.admin);
+  let h=`<div class="week"><b>Équipe · ${list.length} employés</b><button class="btn s p" data-a="tadd">+ Ajouter un employé</button></div><div class="sub" style="text-align:center">Chaque changement demande le code à 4 chiffres.</div>`;
+  list.forEach(e=>{const n=S.shifts.filter(x=>x.assigned===e.id).length;
+    h+=`<div class="shift"><div class="row"><div><div class="time">${e.name}${e.nw?" (nouveau)":""}</div><div class="sub">${n} quart${n>1?"s":""} assigné${n>1?"s":""}</div></div></div><div class="acts"><button class="btn s" data-a="tedit" data-id="${e.id}">Modifier</button><button class="btn s d" data-a="tdel" data-id="${e.id}">Supprimer</button></div></div>`});
+  return h;
+}
+function teamModal(){
+  const tm=S.team;if(!tm)return"";
+  const err=tm.err?`<div class="warn" style="margin:0">${esc(tm.err)}</div>`:"";
+  if(tm.step==="form")return `<div class="mo"><div class="mb"><b>${tm.mode==="add"?"Ajouter un employé":"Modifier l’employé"}</b><div class="form" style="border:0;padding:8px 0 0;margin:0"><label>Nom<input id="t-name" maxlength="30" value="${esc(tm.name)}"></label><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="t-nw" style="width:auto"${tm.nw?" checked":""}> Nouvel employé (doit travailler avec un collègue expérimenté)</label>${err}<div class="row"><button class="btn" data-a="tno">Annuler</button><button class="btn p" data-a="tnext">Continuer</button></div></div></div></div>`;
+  let sum="";
+  if(tm.mode==="add")sum=`Ajouter <b>${esc(tm.name)}</b>${tm.nw?" (nouveau)":""}.`;
+  else if(tm.mode==="edit")sum=`Modifier <b>${esc(nm(tm.id))}</b> → <b>${esc(tm.name)}</b>${tm.nw?" (nouveau)":""}.`;
+  else{const n=S.shifts.filter(x=>x.assigned===tm.id).length,b=S.shifts.filter(x=>x.bids.includes(tm.id)).length,r=S.swaps.filter(y=>y.from===tm.id||y.to===tm.id).length+S.offs.filter(o=>o.emp===tm.id).length;
+    sum=`Supprimer <b>${esc(nm(tm.id))}</b> ?<br>${n} quart${n>1?"s":""} assigné${n>1?"s":""} ${n>1?"deviendront ouverts":"deviendra ouvert"}, ${b} candidature${b>1?"s":""} et ${r} demande${r>1?"s":""} ${b+r>1?"seront effacées":"sera effacée"}.`}
+  return `<div class="mo"><div class="mb"><b>Confirmation</b><p>${sum}</p><div class="form" style="border:0;padding:0;margin:0"><label>Code à 4 chiffres<input id="t-code" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>${err}<div class="row"><button class="btn" data-a="tno">Annuler</button><button class="btn p"${tm.mode==="del"?' style="background:var(--danger);border-color:var(--danger);color:#fff"':""} data-a="tok">Confirmer</button></div></div></div></div>`;
 }
 function expAt(date,t){
   return S.shifts.some(x=>{
@@ -394,7 +429,7 @@ function buddyOK(s){
   for(let t=a;t<b;t+=30)if(!expAt(s.date,t))return false;
   return true;
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify({shifts:S.shifts,swaps:S.swaps,offs:S.offs,nid:S.nid,me:S.me}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({shifts:S.shifts,swaps:S.swaps,offs:S.offs,nid:S.nid,me:S.me,emps:EMP}))}catch(e){}}
 function seed(){
   const m=new Date(ANCHOR+"T12:00:00"),ids=EMP.filter(e=>!e.admin).map(e=>e.id);let id=1;
   for(let d=0;d<28;d++){
@@ -413,7 +448,7 @@ function seed(){
   {const dO=d=>iso(new Date(m.getTime()+d*864e5)),A=S.shifts.find(x=>x.assigned===2&&x.date===dO(20)),B=S.shifts.find(x=>x.assigned===3&&x.date===dO(21));S.swaps=A&&B?[{id:id++,shift:A.id,shift2:B.id,from:2,to:3,st:"admin"}]:[]}
   S.nid=id+50;
 }
-function load(){try{const r=localStorage.getItem(KEY);if(r){Object.assign(S,JSON.parse(r));return}}catch(e){}seed()}
+function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);Object.assign(S,o);if(o.emps&&o.emps.length)EMP.splice(0,EMP.length,...o.emps);return}}catch(e){}seed()}
 
 function shiftHTML(s,sd){
   const a=admin(),open=s.assigned===null,sw=S.swaps.find(x=>(x.shift===s.id||x.shift2===s.id)&&(x.st==="peer"||x.st==="admin"));
@@ -465,16 +500,18 @@ function reqHTML(){
 }
 function render(){
   const a=admin();
+  if(S.tab==="team"&&!admin())S.tab="sched";
   const OPEN=S.tab==="open",sv=OPEN?S.ov:S.view;
   document.querySelector(".wrap").classList.toggle("wide",(S.tab==="sched"&&["week","cycle","hours"].includes(S.view))||(S.tab==="open"&&["week","cycle"].includes(S.ov)));
   const pend=a?S.offs.filter(o=>o.st==="pending").length+S.swaps.filter(x=>x.st==="admin").length:S.swaps.filter(x=>x.to===S.me&&x.st==="peer").length;
   document.querySelectorAll(".tab").forEach(t=>{
-    t.className="tab"+(t.dataset.t===S.tab?" on":"");
+    t.className="tab"+(t.dataset.t===S.tab?" on":"");if(t.dataset.t==="team")t.style.display=a?"":"none";
     if(t.dataset.t==="open")t.textContent="Disponibles ("+S.shifts.filter(s=>s.assigned===null).length+")";
     if(t.dataset.t==="req")t.textContent="Demandes"+(pend?" ("+pend+")":"");
   });
   let h=a&&S.adding&&S.tab!=="req"?formHTML():"";
-  if(S.tab==="req")h+=reqHTML();
+  if(S.tab==="team")h+=teamHTML();
+  else if(S.tab==="req")h+=reqHTML();
   else if(S.tab==="sched"&&S.view==="hours")h+=viewBtns()+hoursHTML();
   else if((S.tab==="sched"||OPEN)&&sv==="cycle")h+=viewBtns(OPEN)+(OPEN?openCycleHTML():cycleHTML());
   else if(S.tab==="sched"||OPEN){
@@ -497,11 +534,12 @@ function render(){
     const ol=S.shifts.filter(s=>s.assigned===null).sort((x,y)=>(x.date+x.start)<(y.date+y.start)?-1:1);
     h+=ol.length?'<div class="gw">'+ol.map(s=>shiftHTML(s,true)).join("")+"</div>":'<div class="empty">Aucun quart disponible pour le moment.</div>';
   }
-  $("app").innerHTML=h;$("app").className=S.tab==="req"?"rq":"";renderOv();
+  $("app").innerHTML=h;$("app").className=(S.tab==="req"||S.tab==="team")?"rq":"";renderOv();
 }
 document.addEventListener("click",ev=>{
   const b=ev.target.closest("[data-a]");if(!b)return;
   const a=b.dataset.a,id=+b.dataset.id,s=S.shifts.find(x=>x.id===id),x=S.swaps.find(y=>y.id===id),o=S.offs.find(y=>y.id===id);
+  if(/^t(add|edit|del|next|ok)$/.test(a)&&!admin())return;
   if(a==="prev")S.wk--;else if(a==="next")S.wk++;
   else if(a==="mine")S.mine=!S.mine;
   else if(a==="vlist")S.view="list";else if(a==="vweek")S.view="week";else if(a==="vcycle")S.view="cycle";else if(a==="vhours")S.view="hours";else if(a==="volist")S.ov="list";else if(a==="voweek")S.ov="week";else if(a==="vocycle")S.ov="cycle";
@@ -515,6 +553,25 @@ document.addEventListener("click",ev=>{
   else if(a==="del"){if(s.bids.length)S.confirmDel=id;else doDel(id)}
   else if(a==="delyes"){S.confirmDel=0;doDel(id)}
   else if(a==="delno")S.confirmDel=0;
+  else if(a==="tadd")S.team={mode:"add",id:0,name:"",nw:false,step:"form",err:""};
+  else if(a==="tedit"){const e=emp(id);if(e)S.team={mode:"edit",id,name:e.name,nw:!!e.nw,step:"form",err:""}}
+  else if(a==="tdel"){if(emp(id))S.team={mode:"del",id,step:"code",err:""}}
+  else if(a==="tno")S.team=null;
+  else if(a==="tnext"){
+    const tm=S.team,v=$("t-name").value.trim().replace(/\s+/g," ");tm.name=v;tm.nw=$("t-nw").checked;
+    if(!v)tm.err="Entrez un nom.";
+    else if(!/^[\p{L}\p{N} '’.-]+$/u.test(v))tm.err="Caractères non permis (lettres, chiffres, espace, tiret).";
+    else if(EMP.some(e=>e.id!==tm.id&&e.name.toLowerCase()===v.toLowerCase()))tm.err="Ce nom existe déjà.";
+    else{tm.err="";tm.step="code"}
+  }
+  else if(a==="tok"){
+    const tm=S.team;if(!tm)return;
+    if($("t-code").value!==ADMIN_CODE){tm.err="Code incorrect.";render();return}
+    if(tm.mode==="add")EMP.push({id:Math.max(...EMP.map(e=>e.id))+1,name:tm.name,...(tm.nw?{nw:1}:{})});
+    else if(tm.mode==="edit"){const e=emp(tm.id);e.name=tm.name;if(tm.nw)e.nw=1;else delete e.nw}
+    else removeEmp(tm.id);
+    S.team=null;buildWho();
+  }
   else if(a==="edit")S.editId=id;
   else if(a==="editno")S.editId=0;
   else if(a==="editok"){const d=$("e-date").value,st=$("e-start").value,en=$("e-end").value;if(!s||!d||!st||!en||st===en)return;s.date=d;s.start=st;s.end=en;s.role=$("e-note").value.trim();S.editId=0}
@@ -529,7 +586,7 @@ document.addEventListener("click",ev=>{
   }
   else if(a==="swapopen"){S.swapFor=id;S.swapMode="gift";S.swapTo=0;S.swapS2=0}
   else if(a==="swapcancel")S.swapFor=0;
-  else if(a==="swapsend"){const tr=S.swapMode==="trade";if(tr&&!S.swapS2)return;S.swaps.push({id:S.nid++,shift:id,shift2:tr?S.swapS2:0,from:S.me,to:S.swapTo,st:"peer"});S.swapFor=0}
+  else if(a==="swapsend"){const tr=S.swapMode==="trade";if(tr&&!S.swapS2)return;if(tr){const o=S.shifts.find(y=>y.id===S.swapS2);if(!o||!s||cyc(o.date)!==cyc(s.date))return}S.swaps.push({id:S.nid++,shift:id,shift2:tr?S.swapS2:0,from:S.me,to:S.swapTo,st:"peer"});S.swapFor=0}
   else if(a==="swapok"){if(admin()){x.st="done";const y=S.shifts.find(z=>z.id===x.shift);if(y)y.assigned=x.to;const y2=x.shift2&&S.shifts.find(z=>z.id===x.shift2);if(y2)y2.assigned=x.from}else x.st="admin"}
   else if(a==="swapno")x.st=admin()?"denied":"declined";
   else if(a==="reqoff"){
@@ -551,7 +608,7 @@ document.addEventListener("change",ev=>{
   if(ev.target.id==="f-base"&&ev.target.value!==""){const b=BASE[+ev.target.value];$("f-start").value=b[0];$("f-end").value=b[1]}
 });
 const sel=$("who");
-sel.innerHTML=EMP.map(e=>`<option value="${e.id}">${e.name}</option>`).join("");
+buildWho();
 sel.onchange=()=>{S.me=+sel.value;applyAccess();S.adding=false;S.swapFor=0;S.mine=false;save();render()};
 let pol=false,plT=null;
 function police(on){
@@ -621,7 +678,9 @@ function ambulance(on){
   }else{o.style.display="none";b.textContent="Mode Ambulance"}
 }
 $("ambulance").onclick=()=>ambulance(!amb);
-document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(pol)police(false);if(pomp)pompier(false);if(amb)ambulance(false)}});
+document.addEventListener("keydown",e=>{
+  if(S.team&&e.key==="Escape"){S.team=null;render();return}
+  if(S.team&&e.key==="Enter"){const b=document.querySelector('[data-a="tok"],[data-a="tnext"]');if(b)b.click();return}if(e.key==="Escape"){if(pol)police(false);if(pomp)pompier(false);if(amb)ambulance(false)}});
 let th="auto";try{th=localStorage.getItem("sched-theme")||"auto"}catch(e){}
 let jgR=0,jgX=-110,jgS="walk",jgT=0,jgP=false,jgLast=0;
 function jgOn(){
