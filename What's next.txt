@@ -1,0 +1,7 @@
+-Centrer le bouton appliquer ; Échanger / donner
+-Mettre le logo ⚠ près du nom et hover pour voir la description au lieu de prendre de l'espace
+-Fonction publier par l'admin pour afficher les quarts
+-Système pour les Maladies, Fériés, Vacances, CSST
+-Option pour se débarasser d'un quart de travail
+-Fonction envoyé le cycle par courriel au employé
+-Fonction envoyé les modifications seulement entre les publications par courriel
