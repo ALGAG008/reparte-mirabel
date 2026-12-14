@@ -5,3 +5,4 @@
 -Option pour se débarasser d'un quart de travail
 -Fonction envoyé le cycle par courriel au employé
 -Fonction envoyé les modifications seulement entre les publications par courriel
+-Fonction échange de temps
