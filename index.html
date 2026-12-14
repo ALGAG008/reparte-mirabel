@@ -165,6 +165,17 @@ header select{width:auto}
 :root[data-theme="jungle"] .tab{position:relative;overflow:visible}
 :root[data-theme="jungle"] .tab::after{content:"";position:absolute;top:-15px;right:-7px;width:32px;height:26px;background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2040%2032'%3E%3Cpath%20d='M2%2030C2%2012%2016%202%2038%203C38%2022%2024%2034%202%2030Z'%20fill='%232e9d3a'%20stroke='%231b6b27'%20stroke-width='1.4'/%3E%3Cpath%20d='M4%2028L32%208M14%2021L16%2011M22%2016L24%208'%20stroke='%23a7e89b'%20stroke-width='1.6'%20fill='none'%20stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;transform:rotate(22deg);transform-origin:0 100%;animation:leafsway 2.8s ease-in-out infinite alternate;pointer-events:none}
 :root[data-theme="jungle"] .tab::before{content:"";position:absolute;top:-10px;right:20px;width:24px;height:19px;background:url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2040%2032'%3E%3Cpath%20d='M2%2030C2%2012%2016%202%2038%203C38%2022%2024%2034%202%2030Z'%20fill='%236cc24a'%20stroke='%233f8f2a'%20stroke-width='1.4'/%3E%3Cpath%20d='M4%2028L32%208'%20stroke='%23d9f7c4'%20stroke-width='1.6'%20fill='none'%20stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat;transform:rotate(-30deg);transform-origin:100% 100%;animation:leafsway 3.4s ease-in-out infinite alternate-reverse;pointer-events:none}
+.oc{display:inline-block;margin-left:6px;padding:0 6px;border-radius:99px;font-size:11px;font-weight:700;line-height:1.5;background:var(--open-bg);color:var(--open);vertical-align:middle;cursor:help}
+.shift.adm{position:relative}
+.shift.adm .time{padding-right:18px}
+.xdel{position:absolute;top:3px;right:5px;border:0;background:transparent;color:var(--danger);font:inherit;font-size:13px;font-weight:700;line-height:1;padding:3px 5px;border-radius:6px;cursor:pointer}
+.xdel:hover{background:color-mix(in srgb,var(--danger) 14%,transparent)}
+.cl select.cs{flex:1 1 56px;min-width:0;width:100%;border:0;background:transparent;padding:0 1px;font-weight:700;font-size:12px;color:inherit;text-overflow:ellipsis;-webkit-appearance:none;appearance:none;cursor:pointer}
+.cl.opn select.cs{color:var(--open)}
+.cl select.cs:hover{background:color-mix(in srgb,var(--text) 8%,transparent);border-radius:4px}
+.pt{display:inline-flex;align-items:center;justify-content:center;width:22px;height:18px;margin-left:6px;padding:0;border-radius:99px;background:var(--accent);color:var(--accent-t);vertical-align:middle;cursor:pointer}
+.pt svg{display:block}
+.tipbox{position:fixed;z-index:85;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.28);padding:8px 10px;font-size:13px;line-height:1.4;pointer-events:auto}
 </style>
 </head>
 <body>
@@ -185,6 +196,7 @@ header select{width:auto}
     <button class="tab" data-t="open">Disponibles</button>
     <button class="tab" data-t="req">Demandes</button>
     <button class="tab" data-t="team" style="display:none">Équipe</button>
+    <button class="tab" data-t="hist" style="display:none">Historique</button>
   </div>
   <div id="app"></div>
   <div id="ov"></div>
@@ -197,7 +209,7 @@ header select{width:auto}
 const EMP=[{"id":1,"name":"Francis (Admin)","admin":1},{"id":2,"name":"Stéphanie"},{"id":3,"name":"Nathalie"},{"id":4,"name":"Maria"},{"id":5,"name":"Nancy"},{"id":6,"name":"Audrey-Ann"},{"id":7,"name":"Cassandra"},{"id":8,"name":"Noémie"},{"id":9,"name":"Karell"},{"id":10,"name":"Claudia"},{"id":11,"name":"Carolane"},{"id":12,"name":"Amélie"},{"id":13,"name":"Tatiana"},{"id":14,"name":"Abby"},{"id":15,"name":"Sarah-Maude"},{"id":16,"name":"Audrey"},{"id":17,"name":"Alexandre"},{"id":18,"name":"Alexandrine"},{"id":19,"name":"Zachary"},{"id":20,"name":"Michael"},{"id":21,"name":"Félix"},{"id":22,"name":"Leffie"},{"id":23,"name":"Chloé"},{"id":24,"name":"Kim","nw":1}];
 const BASE=[["07:00","19:00"],["07:30","19:30"],["08:00","16:00"],["16:00","00:00"],["19:00","07:00"],["19:30","07:30"]];
 const KEY="sched-proto-v10";
-const S={me:2,view:"week",tab:"sched",cyo:0,cyEmp:0,swapMode:"gift",swapTo:0,swapS2:0,ov:"week",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
+const S={me:2,view:"week",tab:"sched",cyo:0,cyEmp:0,trash:[],swapMode:"gift",swapTo:0,swapS2:0,ov:"week",wk:0,mine:false,adding:false,swapFor:0,shifts:[],swaps:[],offs:[],nid:500};
 const $=id=>document.getElementById(id);
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
 const monday=o=>{const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-d.getDay()+o*7);return d};
@@ -295,12 +307,13 @@ function restInfo(id,s){
 const restTxt=r=>r.gap<0?`chevauche ${fmtDay(r.x.date)} ${r.x.start}–${r.x.end}`:`repos de ${Math.round(r.gap/6)/10} h ${r.before?"après":"avant"} ${fmtDay(r.x.date)} ${r.x.start}–${r.x.end}`;
 const rec=(b,s)=>!leave(b,s.date)&&!restInfo(b,s)&&cycleHours(b,s.date)+hOf(s)<=MAXH;
 const rt=(b,s)=>{const r=restInfo(b,s);return r?`<br><span style="color:var(--danger)">⚠ ${esc(restTxt(r))}</span>`:""};
-function assignSel(x){
+function assignSel(x,lab,cp){
   const emps=EMP.filter(e=>!e.admin);
-  const warn=e=>{const m=[],l=leave(e.id,x.date);if(l)m.push(l.toLowerCase());if(restInfo(e.id,x))m.push("repos");if(cycleHours(e.id,x.date)+hOf(x)>MAXH)m.push("heures");return m};
-  const opt=(e,star)=>{const m=warn(e),l=leave(e.id,x.date);return `<option value="${e.id}"${l?' style="color:#9ca3af"':""}>${star&&!m.length?"★ ":""}${e.name}${e.nw?" (nouveau)":""}${m.length?" ⚠ "+m.join(", "):""}</option>`};
+  const warn=e=>{if(e.id===x.assigned)return[];const m=[],l=leave(e.id,x.date);if(l)m.push(l.toLowerCase());if(restInfo(e.id,x))m.push("repos");if(cycleHours(e.id,x.date)+hOf(x)>MAXH)m.push("heures");return m};
+  const opt=(e,star)=>{const m=warn(e),l=leave(e.id,x.date);return `<option value="${e.id}"${l?' style="color:#9ca3af"':""}>${star&&!m.length?"★ ":""}${e.name}${e.nw?" (nouveau)":""}${e.id===x.assigned?" (actuel)":""}${m.length?" ⚠ "+m.join(", "):""}</option>`};
   const c=emps.filter(e=>x.bids.includes(e.id)).sort((a,b)=>warn(a).length-warn(b).length),o=emps.filter(e=>!x.bids.includes(e.id));
-  return `<select data-as="${x.id}"><option value="">Assigner à…${c.length?" ("+c.length+" cand.)":""}</option>${c.length?`<optgroup label="★ Candidats">${c.map(e=>opt(e,1)).join("")}</optgroup>`:""}<optgroup label="${c.length?"Autres employés":"Tous les employés"}">${o.map(e=>opt(e,0)).join("")}</optgroup></select>`;
+  const acts=`<optgroup label="Actions">${x.assigned!==null?'<option value="unassign">Désassigner (rendre ouvert)</option>':""}<option value="edit">Modifier le quart…</option></optgroup>`;
+  return `<select${cp?' class="cs"':""} data-as="${x.id}"><option value="" selected>${cp?lab+(x.assigned===null&&c.length?" ("+c.length+")":"")+" ▾":(lab||"Assigner à…")+(c.length?" ("+c.length+" cand.)":"")}</option>${acts}${c.length?`<optgroup label="★ Candidats">${c.map(e=>opt(e,1)).join("")}</optgroup>`:""}<optgroup label="${c.length?"Autres employés":"Tous les employés"}">${o.map(e=>opt(e,0)).join("")}</optgroup></select>`;
 }
 function openCycleHTML(){
   const st=cycleStart(),en=dd(st,27),today=iso(new Date()),a=admin(),fd=k=>new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{month:"short",day:"numeric"});
@@ -311,11 +324,11 @@ function openCycleHTML(){
       const cls="cl "+(T(x.start)>=720?"moon":"sun"),lab=BASE.some(b=>b[0]===x.start&&b[1]===x.end)?x.start:x.start+"–"+x.end;
       if(x.assigned!==null){
         const r=restInfo(x.assigned,x);if(r)nBad++;
-        it.push({k:x.start+x.end,h:`<div class="${cls}" title="${esc(x.start+" – "+x.end)}"><span>${lab}</span> <b>${esc(nm(x.assigned))}</b>${r?` <i class="rw" title="${esc(restTxt(r))}">⚠</i>`:""}</div>`});
+        it.push({k:x.start+x.end,h:`<div class="${cls}" title="${esc(x.start+" – "+x.end)}"><span>${lab}</span> ${a?assignSel(x,esc(nm(x.assigned)),1):`<b>${esc(nm(x.assigned))}</b>`}${r?` <i class="rw" title="${esc(restTxt(r))}">⚠</i>`:""}</div>`});
       }else{
         nOpen++;
         const mine=x.bids.includes(S.me),r=a?null:restInfo(S.me,x);
-        it.push({k:x.start+x.end,h:`<div class="${cls} opn" title="${esc(x.start+" – "+x.end)}"><span>${lab}</span>${a?assignSel(x):` <button class="btn s ${mine?"":"p"}" data-a="bid" data-id="${x.id}">${mine?"Retirer":"Postuler"}</button>${r?` <i class="rw" title="${esc(restTxt(r))}">⚠</i>`:""}`}</div>`});
+        it.push({k:x.start+x.end,h:`<div class="${cls} opn" title="${esc(x.start+" – "+x.end)}"><span>${lab}</span>${a?assignSel(x,"Assigner",1):` <button class="btn s ${mine?"":"p"}" data-a="bid" data-id="${x.id}">${mine?"Retirer":"Appliquer"}</button>${r?` <i class="rw" title="${esc(restTxt(r))}">⚠</i>`:""}`}</div>`});
       }
     });
     BASE.forEach((b,bi)=>{if(!day.some(x=>x.start===b[0]&&x.end===b[1]))it.push({k:b[0]+b[1],h:`<div class="cl miss"><span>${b[0]}</span> manquant${a?` <button class="btn s" data-a="mk" data-d="${k}" data-b="${bi}">+</button>`:""}</div>`})});
@@ -327,6 +340,7 @@ function openCycleHTML(){
 let undoT=null;
 function doDel(id){
   const at=S.shifts.findIndex(x=>x.id===id);if(at<0)return;
+  if(S.shifts[at].bids.length){S.trash.push({...S.shifts[at],bids:[...S.shifts[at].bids],deletedOn:iso(new Date())});if(S.trash.length>400)S.trash.shift()}
   S.undo={s:S.shifts[at],at,sw:S.swaps.filter(y=>y.shift===id||y.shift2===id)};
   S.shifts.splice(at,1);S.swaps=S.swaps.filter(y=>y.shift!==id&&y.shift2!==id);
   clearTimeout(undoT);undoT=setTimeout(()=>{S.undo=null;renderOv()},15000);
@@ -339,6 +353,7 @@ function renderOv(){
   const e2=S.editId&&S.shifts.find(x=>x.id===S.editId);
   if(admin()&&e2)h+=`<div class="mo"><div class="mb"><b>Modifier le quart</b><div class="form" style="border:0;padding:8px 0 0;margin:0"><label>Date<input type="date" id="e-date" value="${e2.date}"></label><div class="two"><label>Début<input type="time" id="e-start" value="${e2.start}"></label><label>Fin<input type="time" id="e-end" value="${e2.end}"></label></div><label>Note (facultatif)<input id="e-note" value="${esc(e2.role||"")}"></label><div class="row"><button class="btn" data-a="editno">Annuler</button><button class="btn p" data-a="editok" data-id="${e2.id}">Enregistrer</button></div></div><p style="margin:10px 0 0;font-size:13px">${e2.assigned===null?"Quart ouvert":esc(nm(e2.assigned))} · l’assignation et les candidatures sont conservées.</p></div></div>`;
   if(admin())h+=teamModal();
+  if(S.tip){const w=Math.min(270,innerWidth-16),l=Math.max(8,Math.min(S.tip.x-8,innerWidth-w-8)),pos=S.tip.y>innerHeight*.6?"bottom:"+(innerHeight-S.tip.y0+6)+"px":"top:"+(S.tip.y+6)+"px";h+=`<div class="tipbox" style="left:${l}px;width:${w}px;${pos}">${S.tip.t.split("\n").map(esc).join("<br>")}</div>`}
   $("ov").innerHTML=h;
   if(admin()&&S.team)setTimeout(()=>{const i=$("t-code")||$("t-name");if(i&&i.focus)i.focus()},0);
 }
@@ -360,8 +375,9 @@ function gapHTML(date,full){
   const g=gaps(date);
   return g.length?g.map(x=>`<div class="gap">⚠ ${fh(x.a)}–${fh(x.b)} · ${x.miss} manquant${x.miss>1?"s":""}</div>`).join(""):(full?'<div class="gok">✓ Effectif complet</div>':"");
 }
-const sd=id=>{const s=S.shifts.find(y=>y.id===id);return s?`${fmtDay(s.date)} ${s.start}–${s.end}`:"(quart supprimé)"};
-const swapLine=x=>x.shift2?`${esc(nm(x.from))} : ${sd(x.shift)}<br>${esc(nm(x.to))} : ${sd(x.shift2)}`:`${esc(nm(x.from))} donne ${sd(x.shift)} à ${esc(nm(x.to))}`;
+const ICO_SWAP='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h8M8 2l2 2-2 2M10 8H2M4 6L2 8l2 2"/></svg>',ICO_GIFT='<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6h8M7 3l3 3-3 3"/></svg>';
+const sdesc=id=>{const s=S.shifts.find(y=>y.id===id);return s?`${fmtDay(s.date)} ${s.start}–${s.end}`:"(quart supprimé)"};
+const swapLine=x=>x.shift2?`${esc(nm(x.from))} : ${sdesc(x.shift)}<br>${esc(nm(x.to))} : ${sdesc(x.shift2)}`:`${esc(nm(x.from))} donne ${sdesc(x.shift)} à ${esc(nm(x.to))}`;
 function tradable(id,sh){
   return S.shifts.filter(x=>x.assigned===id&&x.id!==sh.id&&cyc(x.date)===cyc(sh.date)&&!S.swaps.some(y=>(y.st==="peer"||y.st==="admin")&&(y.shift===x.id||y.shift2===x.id))).sort((a,b)=>(a.date+a.start)<(b.date+b.start)?-1:1);
 }
@@ -390,6 +406,7 @@ function removeEmp(id){
   S.shifts.forEach(x=>{if(x.assigned===id)x.assigned=null;x.bids=x.bids.filter(b=>b!==id)});
   S.swaps=S.swaps.filter(y=>y.from!==id&&y.to!==id);
   S.offs=S.offs.filter(o=>o.emp!==id);
+  S.trash.forEach(x=>{x.bids=x.bids.filter(b=>b!==id)});
   const i=EMP.findIndex(e=>e.id===id);if(i>-1)EMP.splice(i,1);
   if(S.me===id)S.me=1;
   if(+S.cyEmp===id)S.cyEmp=0;
@@ -413,6 +430,19 @@ function teamModal(){
     sum=`Supprimer <b>${esc(nm(tm.id))}</b> ?<br>${n} quart${n>1?"s":""} assigné${n>1?"s":""} ${n>1?"deviendront ouverts":"deviendra ouvert"}, ${b} candidature${b>1?"s":""} et ${r} demande${r>1?"s":""} ${b+r>1?"seront effacées":"sera effacée"}.`}
   return `<div class="mo"><div class="mb"><b>Confirmation</b><p>${sum}</p><div class="form" style="border:0;padding:0;margin:0"><label>Code à 4 chiffres<input id="t-code" type="password" inputmode="numeric" maxlength="4" autocomplete="off"></label>${err}<div class="row"><button class="btn" data-a="tno">Annuler</button><button class="btn p"${tm.mode==="del"?' style="background:var(--danger);border-color:var(--danger);color:#fff"':""} data-a="tok">Confirmer</button></div></div></div></div>`;
 }
+const snm=id=>emp(id)?nm(id):"(ancien employé)";
+function histHTML(){
+  const st=cycleStart(),en=dd(st,27),fd=k=>new Date(k+"T12:00:00").toLocaleDateString("fr-CA",{month:"short",day:"numeric"});
+  const rows=S.shifts.filter(x=>x.bids.length&&x.date>=st&&x.date<=en).map(x=>({x,del:0})).concat(S.trash.filter(x=>x.date>=st&&x.date<=en).map(x=>({x,del:1})))
+    .sort((p,q)=>(q.x.date+q.x.start)<(p.x.date+p.x.start)?-1:1);
+  let h=`<div class="week"><button class="btn s" data-a="cprev">‹</button><b>Cycle · ${fd(st)} – ${fd(en)}</b><button class="btn s" data-a="cnext">›</button></div><div class="sub" style="text-align:center">Qui avait posé sa candidature, même après l’assignation ou la suppression du quart.</div>`;
+  if(!rows.length)h+='<div class="empty">Aucune candidature dans ce cycle.</div>';
+  rows.forEach(({x,del})=>{
+    const tag=del?'<span class="tag no">Supprimé</span>':x.assigned===null?'<span class="tag open">Ouvert</span>':`<span class="tag ok">Assigné · ${esc(snm(x.assigned))}</span>`;
+    h+=`<div class="shift ${T(x.start)>=720?"moon":"sun"}"><div class="row"><div><div class="time">${T(x.start)>=720?"🌙":"☀️"} ${fmtDay(x.date)} · ${x.start} – ${x.end}</div><div class="sub">Candidats : ${x.bids.map(b=>(b===x.assigned?"✓ ":"")+esc(snm(b))).join(", ")}</div></div>${tag}</div>${del?`<div class="sub" style="margin-top:6px">Supprimé le ${fmtDay(x.deletedOn)}</div>`:`<div class="acts">${assignSel(x,x.assigned===null?"Assigner à…":"Réassigner à…")}</div>`}</div>`;
+  });
+  return h;
+}
 function expAt(date,t){
   return S.shifts.some(x=>{
     if(x.assigned===null||emp(x.assigned).nw)return false;
@@ -429,7 +459,7 @@ function buddyOK(s){
   for(let t=a;t<b;t+=30)if(!expAt(s.date,t))return false;
   return true;
 }
-function save(){try{localStorage.setItem(KEY,JSON.stringify({shifts:S.shifts,swaps:S.swaps,offs:S.offs,nid:S.nid,me:S.me,emps:EMP}))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({shifts:S.shifts,swaps:S.swaps,offs:S.offs,nid:S.nid,me:S.me,emps:EMP,trash:S.trash}))}catch(e){}}
 function seed(){
   const m=new Date(ANCHOR+"T12:00:00"),ids=EMP.filter(e=>!e.admin).map(e=>e.id);let id=1;
   for(let d=0;d<28;d++){
@@ -440,32 +470,32 @@ function seed(){
       const f=i===0&&d%2===0?2:i===1&&d%2===1&&d<26?3:0;
       if(f){a=f;bd=[]}else if(a===2||a===3){a=null;bd=[ids[(d+i+5)%ids.length]]}
       if((d===10&&i===5)||(d===11&&i===2)){a=4;bd=[]}
+      if(a!==null&&bd.length===0&&(d*6+i)%7===3)bd=[a,ids[(d+i+3)%ids.length],ids[(d+i+9)%ids.length]].filter((v,k,r)=>r.indexOf(v)===k);
       S.shifts.push({id:id++,date:dt,start:b[0],end:d===16&&i===0?"17:00":d===18&&i===4?"05:00":b[1],role:"",assigned:a,bids:bd});
     });
   }
   S.offs=[{id:id++,emp:3,type:"Congé",from:iso(new Date(m.getTime()+16*864e5)),to:iso(new Date(m.getTime()+17*864e5)),note:"",st:"approved"},
           {id:id++,emp:2,type:"Indisponible",from:iso(new Date(m.getTime()+20*864e5)),to:iso(new Date(m.getTime()+20*864e5)),note:"Rendez-vous",st:"pending"}];
-  {const dO=d=>iso(new Date(m.getTime()+d*864e5)),A=S.shifts.find(x=>x.assigned===2&&x.date===dO(20)),B=S.shifts.find(x=>x.assigned===3&&x.date===dO(21));S.swaps=A&&B?[{id:id++,shift:A.id,shift2:B.id,from:2,to:3,st:"admin"}]:[]}
+  {const dO=d=>iso(new Date(m.getTime()+d*864e5)),A=S.shifts.find(x=>x.assigned===2&&x.date===dO(20)),B=S.shifts.find(x=>x.assigned===3&&x.date===dO(21));S.swaps=A&&B?[{id:id++,shift:A.id,shift2:B.id,from:2,to:3,st:"admin"}]:[];S.trash=[{id:8000,date:dO(17),start:"16:00",end:"00:00",role:"",assigned:null,bids:[ids[3],ids[8]],deletedOn:dO(16)}]}
   S.nid=id+50;
 }
 function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r);Object.assign(S,o);if(o.emps&&o.emps.length)EMP.splice(0,EMP.length,...o.emps);return}}catch(e){}seed()}
 
 function shiftHTML(s,sd){
   const a=admin(),open=s.assigned===null,sw=S.swaps.find(x=>(x.shift===s.id||x.shift2===s.id)&&(x.st==="peer"||x.st==="admin"));
-  let h=`<div class="shift ${T(s.start)>=720?"moon":"sun"}"><div class="row"><div><div class="time">${T(s.start)>=720?"🌙":"☀️"} ${sd?fmtDay(s.date)+" · ":""}${s.start} – ${s.end}</div><div class="sub">${open?"Non assigné":esc(nm(s.assigned))+(emp(s.assigned).nw?" (nouveau)":"")}${s.role?" · "+esc(s.role):""}</div></div>`;
+  const tipTxt=sw?(sw.shift2?"Échange en attente":"Don en attente")+" ("+(sw.st==='peer'?"réponse du collègue":"approbation de l’admin")+")\n"+(sw.shift2?nm(sw.from)+" : "+sdesc(sw.shift)+"\n"+nm(sw.to)+" : "+sdesc(sw.shift2):nm(sw.from)+" donne "+sdesc(sw.shift)+" à "+nm(sw.to)):"";
+  let h=`<div class="shift ${T(s.start)>=720?"moon":"sun"}${a?" adm":""}">${a?`<button class="xdel" data-a="del" data-id="${s.id}" title="Supprimer ce quart" aria-label="Supprimer ce quart">✕</button>`:""}<div class="row"><div><div class="time">${T(s.start)>=720?"🌙":"☀️"} ${sd?fmtDay(s.date)+" · ":""}${s.start} – ${s.end}</div><div class="sub">${open?"Non assigné":esc(nm(s.assigned))+(emp(s.assigned).nw?" (nouveau)":"")}${a&&!open&&s.bids.some(b=>b!==s.assigned)?` <span class="oc" title="${esc("Autres candidats : "+s.bids.filter(b=>b!==s.assigned).map(snm).join(", "))}">+${s.bids.filter(b=>b!==s.assigned).length}</span>`:""}${sw?` <span class="pt" data-a="tip" data-tip="${esc(tipTxt)}" title="${esc(tipTxt)}">${sw.shift2?ICO_SWAP:ICO_GIFT}</span>`:""}${s.role?" · "+esc(s.role):""}</div></div>`;
   h+=open?`<span class="tag open">Ouvert${s.bids.length?" · "+s.bids.length+" candidature"+(s.bids.length>1?"s":""):""}</span>`:`<span class="tag ok">${s.assigned===S.me?"Vous":"Assigné"}</span>`;
   h+="</div>";
   if(!buddyOK(s))h+='<div class="warn">⚠ Nouvel employé : aucun collègue expérimenté pendant tout le quart</div>';
   if(!open&&away(s.assigned,s.date))h+='<div class="warn">⚠ La personne assignée est en congé approuvé</div>';
   if(!open){const r=restInfo(s.assigned,s);if(r)h+=`<div class="warn">⚠ ${esc(restTxt(r))}</div>`}
-  if(sw)h+=`<div class="sub">${sw.shift2?"Échange":"Don"} en attente : ${nm(sw.from)} ${sw.shift2?"⇄":"→"} ${nm(sw.to)}</div>`;
-  if(open&&!a){const b=s.bids.includes(S.me);h+=`<div class="acts"><button class="btn s ${b?"":"p"}" data-a="bid" data-id="${s.id}">${b?"Retirer ma candidature":"Poser ma candidature"}</button></div>`}
+  if(open&&!a){const b=s.bids.includes(S.me);h+=`<div class="acts"><button class="btn s ${b?"":"p"}" data-a="bid" data-id="${s.id}">${b?"Retirer":"Appliquer"}</button></div>`}
   if(!open&&!a&&s.assigned===S.me&&!sw){
     if(S.swapFor===s.id)h+=swapForm(s);
     else h+=`<div class="acts"><button class="btn s" data-a="swapopen" data-id="${s.id}">Échanger / donner</button></div>`;
   }
-  if(open&&a)h+=`<div class="acts">${assignSel(s)}</div>`;
-  if(a)h+=`<div class="acts">${open?"":`<button class="btn s" data-a="unassign" data-id="${s.id}">Désassigner</button>`}<button class="btn s" data-a="edit" data-id="${s.id}">Modifier</button><button class="btn s d" data-a="del" data-id="${s.id}">Supprimer</button></div>`;
+  if(a)h+=`<div class="acts">${assignSel(s,open?"Assigner / modifier…":"Réassigner / modifier…")}</div>`;
   return h+"</div>";
 }
 function formHTML(){
@@ -500,17 +530,18 @@ function reqHTML(){
 }
 function render(){
   const a=admin();
-  if(S.tab==="team"&&!admin())S.tab="sched";
+  if((S.tab==="team"||S.tab==="hist")&&!admin())S.tab="sched";
   const OPEN=S.tab==="open",sv=OPEN?S.ov:S.view;
   document.querySelector(".wrap").classList.toggle("wide",(S.tab==="sched"&&["week","cycle","hours"].includes(S.view))||(S.tab==="open"&&["week","cycle"].includes(S.ov)));
   const pend=a?S.offs.filter(o=>o.st==="pending").length+S.swaps.filter(x=>x.st==="admin").length:S.swaps.filter(x=>x.to===S.me&&x.st==="peer").length;
   document.querySelectorAll(".tab").forEach(t=>{
-    t.className="tab"+(t.dataset.t===S.tab?" on":"");if(t.dataset.t==="team")t.style.display=a?"":"none";
+    t.className="tab"+(t.dataset.t===S.tab?" on":"");if(t.dataset.t==="team"||t.dataset.t==="hist")t.style.display=a?"":"none";
     if(t.dataset.t==="open")t.textContent="Disponibles ("+S.shifts.filter(s=>s.assigned===null).length+")";
     if(t.dataset.t==="req")t.textContent="Demandes"+(pend?" ("+pend+")":"");
   });
   let h=a&&S.adding&&S.tab!=="req"?formHTML():"";
   if(S.tab==="team")h+=teamHTML();
+  else if(S.tab==="hist")h+=histHTML();
   else if(S.tab==="req")h+=reqHTML();
   else if(S.tab==="sched"&&S.view==="hours")h+=viewBtns()+hoursHTML();
   else if((S.tab==="sched"||OPEN)&&sv==="cycle")h+=viewBtns(OPEN)+(OPEN?openCycleHTML():cycleHTML());
@@ -534,11 +565,12 @@ function render(){
     const ol=S.shifts.filter(s=>s.assigned===null).sort((x,y)=>(x.date+x.start)<(y.date+y.start)?-1:1);
     h+=ol.length?'<div class="gw">'+ol.map(s=>shiftHTML(s,true)).join("")+"</div>":'<div class="empty">Aucun quart disponible pour le moment.</div>';
   }
-  $("app").innerHTML=h;$("app").className=(S.tab==="req"||S.tab==="team")?"rq":"";renderOv();
+  $("app").innerHTML=h;$("app").className=(S.tab==="req"||S.tab==="team"||S.tab==="hist")?"rq":"";renderOv();
 }
 document.addEventListener("click",ev=>{
   const b=ev.target.closest("[data-a]");if(!b)return;
   const a=b.dataset.a,id=+b.dataset.id,s=S.shifts.find(x=>x.id===id),x=S.swaps.find(y=>y.id===id),o=S.offs.find(y=>y.id===id);
+  if(a!=="tip")S.tip=null;
   if(/^t(add|edit|del|next|ok)$/.test(a)&&!admin())return;
   if(a==="prev")S.wk--;else if(a==="next")S.wk++;
   else if(a==="mine")S.mine=!S.mine;
@@ -548,11 +580,12 @@ document.addEventListener("click",ev=>{
   else if(a==="add")S.adding=true;
   else if(a==="cancel")S.adding=false;
   else if(a==="bid"){const i=s.bids.indexOf(S.me);i>-1?s.bids.splice(i,1):s.bids.push(S.me)}
-  else if(a==="assign"){s.assigned=+b.dataset.e;s.bids=[]}
+  else if(a==="assign"){s.assigned=+b.dataset.e}
   else if(a==="unassign")s.assigned=null;
   else if(a==="del"){if(s.bids.length)S.confirmDel=id;else doDel(id)}
   else if(a==="delyes"){S.confirmDel=0;doDel(id)}
   else if(a==="delno")S.confirmDel=0;
+  else if(a==="tip"){const r=b.getBoundingClientRect();S.tip={t:b.dataset.tip,x:r.left,y0:r.top,y:r.bottom}}
   else if(a==="tadd")S.team={mode:"add",id:0,name:"",nw:false,step:"form",err:""};
   else if(a==="tedit"){const e=emp(id);if(e)S.team={mode:"edit",id,name:e.name,nw:!!e.nw,step:"form",err:""}}
   else if(a==="tdel"){if(emp(id))S.team={mode:"del",id,step:"code",err:""}}
@@ -575,7 +608,7 @@ document.addEventListener("click",ev=>{
   else if(a==="edit")S.editId=id;
   else if(a==="editno")S.editId=0;
   else if(a==="editok"){const d=$("e-date").value,st=$("e-start").value,en=$("e-end").value;if(!s||!d||!st||!en||st===en)return;s.date=d;s.start=st;s.end=en;s.role=$("e-note").value.trim();S.editId=0}
-  else if(a==="undo"&&S.undo){const u=S.undo;S.shifts.splice(Math.min(u.at,S.shifts.length),0,u.s);S.swaps=S.swaps.concat(u.sw);S.undo=null}
+  else if(a==="undo"&&S.undo){const u=S.undo;S.shifts.splice(Math.min(u.at,S.shifts.length),0,u.s);S.swaps=S.swaps.concat(u.sw);S.trash=S.trash.filter(t=>t.id!==u.s.id);S.undo=null}
   else if(a==="create"){
     const date=$("f-date").value,w=$("f-who").value;if(!date||!$("f-start").value||!$("f-end").value)return;
     S.shifts.push({id:S.nid++,date,start:$("f-start").value,end:$("f-end").value,role:$("f-role").value.trim(),assigned:w?+w:null,bids:[]});S.adding=false;
@@ -597,13 +630,13 @@ document.addEventListener("click",ev=>{
   else if(a==="offno")o.st="denied";
   save();render();
 });
-document.addEventListener("click",ev=>{const t=ev.target.closest(".tab");if(t){S.tab=t.dataset.t;S.adding=false;render()}});
+document.addEventListener("click",ev=>{if(S.tip&&!ev.target.closest(".pt,.tipbox")){S.tip=null;renderOv()}const t=ev.target.closest(".tab");if(t){S.tab=t.dataset.t;S.adding=false;render()}});
 document.addEventListener("change",ev=>{
   if(ev.target.id==="sw-mode"){S.swapMode=ev.target.value;render()}
   if(ev.target.id==="sw-to"){S.swapTo=+ev.target.value;S.swapS2=0;render()}
   if(ev.target.id==="sw-s2")S.swapS2=+ev.target.value;
   if(ev.target.id==="cy-emp"){S.cyEmp=ev.target.value;render()}
-  if(ev.target.dataset.as&&ev.target.value){const x=S.shifts.find(y=>y.id===+ev.target.dataset.as);if(x){x.assigned=+ev.target.value;x.bids=[];save();render()}}
+  if(ev.target.dataset.as&&ev.target.value){const x=S.shifts.find(y=>y.id===+ev.target.dataset.as),v=ev.target.value;if(x){if(v==="edit")S.editId=x.id;else if(v==="unassign")x.assigned=null;else x.assigned=+v;save();render()}}
   if(ev.target.id==="f-date"){const w=$("f-who"),v=w.value;w.innerHTML=whoOpts(ev.target.value);w.value=v}
   if(ev.target.id==="f-base"&&ev.target.value!==""){const b=BASE[+ev.target.value];$("f-start").value=b[0];$("f-end").value=b[1]}
 });
@@ -679,6 +712,7 @@ function ambulance(on){
 }
 $("ambulance").onclick=()=>ambulance(!amb);
 document.addEventListener("keydown",e=>{
+  if(S.tip&&e.key==="Escape"){S.tip=null;renderOv();return}
   if(S.team&&e.key==="Escape"){S.team=null;render();return}
   if(S.team&&e.key==="Enter"){const b=document.querySelector('[data-a="tok"],[data-a="tnext"]');if(b)b.click();return}if(e.key==="Escape"){if(pol)police(false);if(pomp)pompier(false);if(amb)ambulance(false)}});
 let th="auto";try{th=localStorage.getItem("sched-theme")||"auto"}catch(e){}
