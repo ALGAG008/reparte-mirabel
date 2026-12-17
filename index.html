@@ -316,7 +316,7 @@ const rec=(b,s)=>!leave(b,s.date)&&!restInfo(b,s)&&cycleHours(b,s.date)+hOf(s)<=
 const rt=(b,s)=>{const r=restInfo(b,s);return r?`<br><span style="color:var(--danger)">⚠ ${esc(restTxt(r))}</span>`:""};
 function assignSel(x,lab,cp){
   const emps=EMP.filter(e=>!e.admin);
-  const warn=e=>{if(e.id===x.assigned)return[];const m=[],l=leave(e.id,x.date);if(l)m.push(l.toLowerCase());const n=(x.nd||[]).find(z=>z.emp===e.id);if(n)m.push("non-dispo ("+n.r.toLowerCase()+")");if(restInfo(e.id,x))m.push("repos");if(cycleHours(e.id,x.date)+hOf(x)>MAXH)m.push("heures");return m};
+  const warn=e=>{if(e.id===x.assigned)return[];const m=[],l=leave(e.id,x.date);if(l)m.push(l.toLowerCase());const n=(x.nd||[]).find(z=>z.emp===e.id);if(n)m.push("non-dispo ("+n.r.toLowerCase()+")");if(e.maxm&&monthCum(e.id,x)+(rng(x)[1]-rng(x)[0])/60>=e.maxm)m.push("max. par cycle");if(restInfo(e.id,x))m.push("repos");if(cycleHours(e.id,x.date)+hOf(x)>MAXH)m.push("heures");return m};
   const opt=(e,star)=>{const m=warn(e),l=leave(e.id,x.date);return `<option value="${e.id}"${l?' style="color:#9ca3af"':""}>${star&&!m.length?"★ ":""}${e.name}${e.id===x.assigned?" (actuel)":""}${m.length?" ⚠ "+m.join(", "):""}</option>`};
   const c=emps.filter(e=>x.bids.includes(e.id)).sort((a,b)=>warn(a).length-warn(b).length),o=emps.filter(e=>!x.bids.includes(e.id));
   const acts=`<optgroup label="Actions">${x.assigned!==null?'<option value="unassign">Désassigner (rendre ouvert)</option>':""}<option value="edit">Modifier le quart…</option><option value="nd">Inscrire une non-disponibilité…</option></optgroup>`;
@@ -429,7 +429,7 @@ function teamHTML(){
 function teamModal(){
   const tm=S.team;if(!tm)return"";
   const err=tm.err?`<div class="warn" style="margin:0">${esc(tm.err)}</div>`:"";
-  if(tm.step==="form")return `<div class="mo"><div class="mb"><b>${tm.mode==="add"?"Ajouter un employé":"Modifier l’employé"}</b><div class="form" style="border:0;padding:8px 0 0;margin:0"><label>Nom<input id="t-name" maxlength="30" value="${esc(tm.name)}"></label><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="t-nw" style="width:auto"${tm.nw?" checked":""}> Nouvel employé (doit travailler avec un collègue expérimenté)</label><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="t-crpq" style="width:auto"${tm.crpq?" checked":""}> CRPQ (détient sa licence CRPQ)</label><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="t-perm" style="width:auto"${tm.perm?" checked":""}> Permanence (Employés avec un poste permanent)</label>${err}<div class="row"><button class="btn" data-a="tno">Annuler</button><button class="btn p" data-a="tnext">Continuer</button></div></div></div></div>`;
+  if(tm.step==="form")return `<div class="mo"><div class="mb"><b>${tm.mode==="add"?"Ajouter un employé":"Modifier l’employé"}</b><div class="form" style="border:0;padding:8px 0 0;margin:0"><label>Nom<input id="t-name" maxlength="30" value="${esc(tm.name)}"></label><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="t-nw" style="width:auto"${tm.nw?" checked":""}> Nouvel employé (doit travailler avec un collègue expérimenté)</label><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="t-crpq" style="width:auto"${tm.crpq?" checked":""}> CRPQ (détient sa licence CRPQ)</label><label style="display:flex;gap:8px;align-items:center;color:var(--text)"><input type="checkbox" id="t-perm" style="width:auto"${tm.perm?" checked":""}> Permanence (Employés avec un poste permanent)</label><label style="display:grid;gap:4px;color:var(--text)">Maximum d'heures par cycle (laisser vide = aucune limite)<input type="number" id="t-max" min="1" step="1" value="${tm.maxm}"></label>${err}<div class="row"><button class="btn" data-a="tno">Annuler</button><button class="btn p" data-a="tnext">Continuer</button></div></div></div></div>`;
   let sum="";
   if(tm.mode==="add")sum=`Ajouter <b>${esc(tm.name)}</b>.`;
   else if(tm.mode==="edit")sum=`Modifier <b>${esc(nm(tm.id))}</b> → <b>${esc(tm.name)}</b>.`;
@@ -460,6 +460,13 @@ function expAt(date,t,f=e=>!e.nw){
     return false;
   });
 }
+function monthCum(id,s){
+  const cy=cyc(s.date);let t=0;
+  S.shifts.forEach(x=>{if(cyc(x.date)!==cy||x.assigned!==id)return;
+    if(x.date<s.date||(x.date===s.date&&x.start<=s.start)){const[a,b]=rng(x);t+=(b-a)/60}});
+  return Math.round(t*10)/10;
+}
+function maxHit(id,s){const e=emp(id);return !!(e&&e.maxm&&monthCum(id,s)>=e.maxm)}
 function crpqOK(s){
   if(s.assigned===null)return true;
   const[a,b]=rng(s);
@@ -497,7 +504,7 @@ function load(){try{const r=localStorage.getItem(KEY);if(r){const o=JSON.parse(r
 function shiftHTML(s,sd){
   const a=admin(),open=s.assigned===null,sw=S.swaps.find(x=>(x.shift===s.id||x.shift2===s.id)&&(x.st==="peer"||x.st==="admin"));
   const tipTxt=sw?(sw.shift2?"Échange en attente":"Don en attente")+" ("+(sw.st==='peer'?"réponse du collègue":"approbation de l’admin")+")\n"+(sw.shift2?nm(sw.from)+" : "+sdesc(sw.shift)+"\n"+nm(sw.to)+" : "+sdesc(sw.shift2):nm(sw.from)+" donne "+sdesc(sw.shift)+" à "+nm(sw.to)):"";
-  const wl=[];if(a&&!crpqOK(s))wl.push("Aucun employé avec son CRPQ sur ce quart ou une partie.");if(a&&!buddyOK(s))wl.push("Nouvel employé : aucun collègue expérimenté pendant tout le quart");if(!open&&away(s.assigned,s.date))wl.push("La personne assignée est en congé approuvé");if(!open){const r=restInfo(s.assigned,s);if(r)wl.push(restTxt(r))}
+  const wl=[];if(a&&s.assigned!==null&&maxHit(s.assigned,s))wl.push("Nombre d'heures maximal atteint pour cet employé.");if(a&&!crpqOK(s))wl.push("Aucun employé avec son CRPQ sur ce quart ou une partie.");if(a&&!buddyOK(s))wl.push("Nouvel employé : aucun collègue expérimenté pendant tout le quart");if(!open&&away(s.assigned,s.date))wl.push("La personne assignée est en congé approuvé");if(!open){const r=restInfo(s.assigned,s);if(r)wl.push(restTxt(r))}
   const un=s.assigned!==null&&s.unw===s.assigned,um=s.assigned===S.me&&!admin(),ut=(s.assigned!==null?nm(s.assigned):"")+" ne désire pas ce quart, proposez-lui un échange !";
   const ub=um?`<button class="unw${un?" on":""}" data-a="unw" data-id="${s.id}" title="${esc(un?ut+" (cliquez pour annuler)":"Je ne désire pas ce quart : informer mes collègues")}" aria-label="Quart non désiré">🔄</button>`:un?`<span class="unw on ndt" data-a="tip" data-tip="${esc(ut)}" title="${esc(ut)}">🔄</span>`:"";
   let h=`<div class="shift ${T(s.start)>=720?"moon":"sun"}${a?" adm":""}">${a?`<button class="xdel" data-a="del" data-id="${s.id}" title="Supprimer ce quart" aria-label="Supprimer ce quart">✕</button>`:""}<div class="row"><div><div class="time">${T(s.start)>=720?"🌙":"☀️"} ${sd?fmtDay(s.date)+" · ":""}${s.start} – ${s.end}</div><div class="sub">${open?"Non assigné":esc(nm(s.assigned))}${a&&!open&&s.bids.some(b=>b!==s.assigned)?` <span class="oc" title="${esc("Autres candidats : "+s.bids.filter(b=>b!==s.assigned).map(snm).join(", "))}">+${s.bids.filter(b=>b!==s.assigned).length}</span>`:""}${sw?` <span class="pt" data-a="tip" data-tip="${esc(tipTxt)}" title="${esc(tipTxt)}">${sw.shift2?ICO_SWAP:ICO_GIFT}</span>`:""}${ub}${wl.length?` <span class="rw" data-a="tip" data-tip="${esc(wl.join("\n"))}" title="${esc(wl.join("\n"))}">⚠</span>`:""}${s.role?" · "+esc(s.role):""}</div></div>`;
@@ -603,12 +610,12 @@ document.addEventListener("click",ev=>{
   else if(a==="delyes"){S.confirmDel=0;doDel(id)}
   else if(a==="delno")S.confirmDel=0;
   else if(a==="tip"){const r=b.getBoundingClientRect();S.tip={t:b.dataset.tip,x:r.left,y0:r.top,y:r.bottom}}
-  else if(a==="tadd")S.team={mode:"add",id:0,name:"",nw:false,crpq:false,perm:false,step:"form",err:""};
-  else if(a==="tedit"){const e=emp(id);if(e)S.team={mode:"edit",id,name:e.name,nw:!!e.nw,crpq:!!e.crpq,perm:!!e.perm,step:"form",err:""}}
+  else if(a==="tadd")S.team={mode:"add",id:0,name:"",nw:false,crpq:false,perm:false,maxm:"",step:"form",err:""};
+  else if(a==="tedit"){const e=emp(id);if(e)S.team={mode:"edit",id,name:e.name,nw:!!e.nw,crpq:!!e.crpq,perm:!!e.perm,maxm:e.maxm||"",step:"form",err:""}}
   else if(a==="tdel"){if(emp(id))S.team={mode:"del",id,step:"code",err:""}}
   else if(a==="tno")S.team=null;
   else if(a==="tnext"){
-    const tm=S.team,v=$("t-name").value.trim().replace(/\s+/g," ");tm.name=v;tm.nw=$("t-nw").checked;tm.crpq=$("t-crpq").checked;tm.perm=$("t-perm").checked;
+    const tm=S.team,v=$("t-name").value.trim().replace(/\s+/g," ");tm.name=v;tm.nw=$("t-nw").checked;tm.crpq=$("t-crpq").checked;tm.perm=$("t-perm").checked;tm.maxm=$("t-max").value;
     if(!v)tm.err="Entrez un nom.";
     else if(!/^[\p{L}\p{N} '’.-]+$/u.test(v))tm.err="Caractères non permis (lettres, chiffres, espace, tiret).";
     else if(EMP.some(e=>e.id!==tm.id&&e.name.toLowerCase()===v.toLowerCase()))tm.err="Ce nom existe déjà.";
@@ -617,8 +624,8 @@ document.addEventListener("click",ev=>{
   else if(a==="tok"){
     const tm=S.team;if(!tm)return;
     if($("t-code").value!==ADMIN_CODE){tm.err="Code incorrect.";render();return}
-    if(tm.mode==="add")EMP.push({id:Math.max(...EMP.map(e=>e.id))+1,name:tm.name,...(tm.nw?{nw:1}:{}),...(tm.crpq?{crpq:1}:{}),...(tm.perm?{perm:1}:{})});
-    else if(tm.mode==="edit"){const e=emp(tm.id);e.name=tm.name;if(tm.nw)e.nw=1;else delete e.nw;if(tm.crpq)e.crpq=1;else delete e.crpq;if(tm.perm){e.perm=1;S.shifts.forEach(x=>{x.bids=x.bids.filter(b=>b!==e.id)})}else delete e.perm}
+    if(tm.mode==="add")EMP.push({id:Math.max(...EMP.map(e=>e.id))+1,name:tm.name,...(tm.nw?{nw:1}:{}),...(tm.crpq?{crpq:1}:{}),...(tm.perm?{perm:1}:{}),...(+tm.maxm>0?{maxm:+tm.maxm}:{})});
+    else if(tm.mode==="edit"){const e=emp(tm.id);e.name=tm.name;if(tm.nw)e.nw=1;else delete e.nw;if(tm.crpq)e.crpq=1;else delete e.crpq;if(tm.perm){e.perm=1;S.shifts.forEach(x=>{x.bids=x.bids.filter(b=>b!==e.id)})}else delete e.perm;if(+tm.maxm>0)e.maxm=+tm.maxm;else delete e.maxm}
     else removeEmp(tm.id);
     S.team=null;buildWho();
   }
